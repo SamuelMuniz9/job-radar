@@ -11,7 +11,8 @@ GOLPE = [
 ]
 REMOTO = r"\b(remote|remoto|home ?office|anywhere|fully distributed)\b"
 NAO_REMOTO = r"\b(on-?site|onsite|presencial|in-office|hybrid|h[ií]brido)\b"
-MUNDO = r"\b(worldwide|anywhere|global|latam|latin america|south america|americas|brazil|brasil)\b"
+MUNDO = (r"\b(worldwide|anywhere|global|latam|latin america|south america|americas|brazil|brasil|são paulo|sp|rj|mg"
+         r"|minas gerais|rio de janeiro|paraná|santa catarina|rio grande do sul)\b")
 SO_REGIAO = (r"\b(us|usa|u\.s\.|united states|eu|europe|uk|canada)[ -]?(only|based|residents?)\b"
              r"|\bmust (be|reside) in the (us|eu|uk)\b|\bonly (us|eu|uk)\b")
 JUNIOR = r"\b(junior|jr\.?|j[uú]nior|entry[- ]level|associate|graduate|trainee|0-2 years|1-2 years)\b"
@@ -50,6 +51,8 @@ def score(job: Job, cfg: dict) -> tuple[int, list[str]]:
         pts, m = p, "remoto: aceita Brasil/LATAM/worldwide"
     elif re.search(REMOTO, t):
         pts, m = round(p * 2 / 3), "remoto: sem região informada"
+    elif re.search(r"\b(latam|latin america|americas)\b", t):
+        pts, m = round(p / 3), "remoto: não informado, vaga LATAM/Brasil"
     else:
         pts, m = 0, "remoto: não informado"
     total += pts
@@ -79,15 +82,29 @@ def score(job: Job, cfg: dict) -> tuple[int, list[str]]:
     total += pts
 
     # contrato
-    pts = pesos["contrato"] if re.search(CONTRATO, t) else 0
+    curto = len(job.text) < 200  # alerta de e-mail: só título/empresa/local
+    if re.search(CONTRATO, t):
+        pts, m = pesos["contrato"], "PJ/contractor"
+    elif curto:
+        pts, m = pesos["contrato"] // 2, "não avaliado (alerta curto)"
+    else:
+        pts, m = 0, "não informado"
     total += pts
-    motivos.append(f"contrato: {'PJ/contractor' if pts else 'não informado'} (+{pts})")
+    motivos.append(f"contrato: {m} (+{pts})")
 
     # inglês
     pts = pesos["ingles"] // 2 if re.search(INGLES_FORTE, t) else pesos["ingles"]
     total += pts
     motivos.append(f"inglês: {'fluente/nativo exigido' if pts < pesos['ingles'] else 'ok'} (+{pts})")
 
+    cargo = cfg["nota"].get("cargo", {})
+    if cargo.get("palavras"):
+        titulo = _norm(job.title)
+        if not any(re.search(r"(?<![a-z0-9])" + re.escape(w) + r"(?![a-z0-9])", titulo) for w in cargo["palavras"]):
+            teto = cfg["nota"].get("teto_fora_da_area", 30)
+            if total > teto:
+                motivos.append(f"cargo fora da área (título) → máx. {teto}")
+                total = teto
     if so_regiao:  # decisão 07/12: vaga só EUA/UE sem "worldwide" → nota baixa (teto)
         teto = cfg["nota"].get("teto_so_regiao", 40)
         if total > teto:

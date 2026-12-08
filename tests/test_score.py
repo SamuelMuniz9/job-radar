@@ -46,7 +46,8 @@ def test_stack_tem_teto_no_peso(cfg):
 
 def test_ingles_fluente_exigido_perde_pontos(cfg):
     base = "Junior DevOps remote worldwide contractor AWS Docker Linux Terraform"
-    assert score(job("x", base + " native English required"), cfg)[0] < score(job("x", base), cfg)[0]
+    t = "Junior DevOps"
+    assert score(job(t, base + " native English required"), cfg)[0] < score(job(t, base), cfg)[0]
 
 
 def test_nota_fica_entre_0_e_100(cfg):
@@ -77,3 +78,27 @@ def test_alerta_curto_sem_descricao_nao_perde_stack_inteira(cfg):
     nota, motivos = score(j, cfg)
     assert nota >= cfg["nota"]["minimo"]
     assert any("não avaliada" in m for m in motivos)
+
+
+def alerta(title, location, company="Empresa"):
+    return Job(source="gmail:linkedin", title=title, company=company, location=location,
+               url="https://www.linkedin.com/jobs/view/1/", text=f"{title} {company} {location}")
+
+
+def test_cargo_fora_da_area_tem_teto_mesmo_remoto_e_pj(cfg):
+    nota, motivos = score(alerta("Appointment Setter - PJ - Remoto", "Brasil"), cfg)
+    assert nota <= cfg["nota"]["teto_fora_da_area"]
+    assert any("fora da área" in m for m in motivos)
+
+
+def test_devops_remoto_com_local_no_brasil_entra_na_fila(cfg):
+    assert score(alerta("DevOps - Remote Work", "São Paulo, SP"), cfg)[0] >= cfg["nota"]["minimo"]
+
+
+def test_sdet_junior_remoto_entra_na_fila(cfg):
+    assert score(alerta("SDET (Junior/Mid) - Remote Work", "Minas Gerais, Brasil"), cfg)[0] >= cfg["nota"]["minimo"]
+
+
+def test_latam_sem_dizer_remoto_ganha_parcial(cfg):
+    _, motivos = score(alerta("DevOps Engineer | LATAM", "Brasil"), cfg)
+    assert any("LATAM/Brasil" in m and "(+10)" in m for m in motivos)

@@ -4,6 +4,8 @@
 minimo = 70          # abaixo disso a vaga vai para "talvez"
 teto_so_regiao = 40  # vaga remota só EUA/UE/UK sem "worldwide" nunca passa disso
 
+teto_fora_da_area = 30  # título sem nenhuma palavra de cargo técnico (lista em [nota.cargo])
+
 [nota.pesos]
 remoto = 30          # remoto aceitando Brasil/LATAM/worldwide
 nivel = 20           # júnior / entry / associate
@@ -15,6 +17,14 @@ ingles = 10          # inglês intermediário basta
 palavras = ["aws", "docker", "linux", "ci/cd", "terraform", "kubernetes", "k8s", "github actions",
             "python", "bash", "ansible", "gitlab ci", "prometheus", "grafana", "cloud"]
 por_palavra = 6      # pontos por palavra encontrada (até o peso de stack)
+
+[nota.cargo]
+# o TÍTULO precisa ter ao menos uma destas para a vaga passar de teto_fora_da_area
+palavras = ["devops", "sre", "site reliability", "cloud", "infra", "infrastructure", "infraestrutura", "platform",
+            "plataforma", "sysadmin", "system administrator", "linux", "kubernetes", "aws", "azure", "gcp",
+            "sdet", "qa", "automation", "automação", "backend", "back-end", "software engineer", "developer",
+            "desenvolvedor", "engenheiro de software", "network", "redes", "noc", "suporte técnico", "it support",
+            "observability", "release", "build", "ci/cd"]
 
 [reddit]
 subreddits = ["devopsjobs"]
