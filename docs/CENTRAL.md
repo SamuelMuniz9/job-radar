@@ -13,7 +13,7 @@
    python -m job_radar juntar out/vagas_reddit.json out/vagas_gmail.json \
      --escritorio ~/Downloads/vagas_IA.json --md "<cofre>/Carreira/Vagas/$(date +%F).md"
    ```
-5. A pessoa abre o app Escritório → Conta → **Importar** `vagas_IA.json` (id estável: importar 2× não duplica).
+5. A pessoa abre o app Escritório → Conta → **Importar da Matriz** → `vagas_IA.json` (id estável: importar 2× não duplica).
 6. Apagar `~/Downloads/gmail_alertas.json` depois de usar.
 
 ## Preparar candidatura (quando a pessoa toca "Preparar")
