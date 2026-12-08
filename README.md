@@ -80,3 +80,6 @@ Rotina completa do assistente: [docs/CENTRAL.md](docs/CENTRAL.md).
 
 OBS:
 Construído com apoio de IA (Claude Code), revisado e testado por mim
+
+---
+Built with AI assistance (Claude Code); designed, reviewed and tested by me.
