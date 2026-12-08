@@ -61,3 +61,14 @@ def test_post_brief_grava_rascunho(tmp_path):
     out = tmp_path / "rascunho.md"
     assert cli.main(["post-brief", "--cofre", str(tmp_path), "--out", str(out), "--hoje", "2026-12-06"]) == 0
     assert "Estudos/a.md" in out.read_text()
+
+
+def test_juntar_pula_arquivo_que_nao_existe(tmp_path, capsys):
+    g = tmp_path / "g.json"
+    cli.main(["gmail", "--entrada", str(FIX / "alertas_exemplo.json"), "--out", str(g),
+              "--config", str(RAIZ / "config.toml")])
+    esc = tmp_path / "e.json"
+    assert cli.main(["juntar", str(tmp_path / "nao_existe.json"), str(g), "--escritorio", str(esc),
+                     "--config", str(RAIZ / "config.toml")]) == 0
+    assert esc.exists()
+    assert "não encontrado" in capsys.readouterr().err

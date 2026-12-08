@@ -97,7 +97,11 @@ def cmd_gmail(a, cfg) -> int:
 def cmd_juntar(a, cfg) -> int:
     jobs: list[Job] = []
     for arq in a.entradas:
-        jobs += [Job.from_dict(d) for d in json.loads(Path(arq).expanduser().read_text())["vagas"]]
+        p = Path(arq).expanduser()
+        if not p.exists():  # ex.: Reddit bloqueou hoje → segue só com o Gmail
+            print(f"aviso: {p} não encontrado, seguindo sem ele", file=sys.stderr)
+            continue
+        jobs += [Job.from_dict(d) for d in json.loads(p.read_text())["vagas"]]
     jobs = _pontuar(dedupe(jobs), cfg)
     hoje, minimo = a.hoje or date.today().isoformat(), cfg["nota"]["minimo"]
     if a.escritorio:
