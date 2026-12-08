@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
+<category term="devopsjobs" label="r/devopsjobs"/>
+<updated>2026-12-07T10:00:00+00:00</updated>
+<id>/r/devopsjobs/new/.rss</id>
+<title>newest submissions : devopsjobs</title>
+<entry>
+ <author><name>/u/empresa_x</name><uri>https://www.reddit.com/user/empresa_x</uri></author>
+ <category term="devopsjobs" label="r/devopsjobs"/>
+ <content type="html">&lt;!-- SC_OFF --&gt;&lt;div class="md"&gt;&lt;p&gt;Contract role. We use &lt;strong&gt;AWS&lt;/strong&gt;, Terraform, Docker and GitHub Actions.&lt;/p&gt;&lt;/div&gt;&lt;!-- SC_ON --&gt;</content>
+ <id>t3_a1</id>
+ <link href="https://www.reddit.com/r/devopsjobs/comments/a1/hiring_junior/" />
+ <updated>2026-12-07T09:00:00+00:00</updated>
+ <published>2026-12-07T09:00:00+00:00</published>
+ <title>[Hiring] Junior DevOps Engineer | Remote (Worldwide) | Contract</title>
+</entry>
+<entry>
+ <author><name>/u/alguem</name></author>
+ <content type="html">&lt;p&gt;Hire me&lt;/p&gt;</content>
+ <id>t3_a2</id>
+ <link href="https://www.reddit.com/r/devopsjobs/comments/a2/for_hire/" />
+ <updated>2026-12-07T08:00:00+00:00</updated>
+ <title>[For Hire] DevOps with 3 years exp</title>
+</entry>
+<entry>
+ <author><name>/u/z</name></author>
+ <content type="html">&lt;p&gt;?&lt;/p&gt;</content>
+ <id>t3_a4</id>
+ <link href="https://www.reddit.com/r/devopsjobs/comments/a4/q/" />
+ <updated>2026-12-07T07:00:00+00:00</updated>
+ <title>Which cert should I take?</title>
+</entry>
+</feed>
