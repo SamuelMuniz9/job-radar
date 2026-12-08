@@ -76,3 +76,7 @@ Rotina completa do assistente: [docs/CENTRAL.md](docs/CENTRAL.md).
 - **Plano B documentado**: API oficial pronta, desligada até haver app aprovado (workflow manual e condicional).
 - **Por que não scraping**: risco de ban e termos de uso > ganho. Só fontes oficiais, feed público ou e-mail.
 - Fase 2: `[For Hire]` como rascunho manual, mais fontes por RSS/API oficial, métricas semanais.
+
+
+OBS:
+Construído com apoio de IA (Claude Code), revisado e testado por mim
