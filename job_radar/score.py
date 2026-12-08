@@ -69,9 +69,14 @@ def score(job: Job, cfg: dict) -> tuple[int, list[str]]:
     # stack
     st = cfg["nota"]["stack"]
     achou = [w for w in st["palavras"] if re.search(r"(?<![a-z0-9])" + re.escape(w) + r"(?![a-z0-9])", t)]
-    pts = min(pesos["stack"], len(achou) * st["por_palavra"])
+    if not achou and len(job.text) < 200:
+        # alerta de e-mail traz só título/empresa/local: sem descrição, não dá para avaliar a stack
+        pts = pesos["stack"] // 2
+        motivos.append(f"stack: descrição curta, não avaliada (+{pts})")
+    else:
+        pts = min(pesos["stack"], len(achou) * st["por_palavra"])
+        motivos.append(f"stack: {', '.join(achou) or 'nenhuma'} (+{pts})")
     total += pts
-    motivos.append(f"stack: {', '.join(achou) or 'nenhuma'} (+{pts})")
 
     # contrato
     pts = pesos["contrato"] if re.search(CONTRATO, t) else 0

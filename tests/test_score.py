@@ -68,3 +68,12 @@ def test_is_scam_detecta_sinais():
     assert is_scam("pague a taxa de inscrição")
     assert is_scam("payment in USDT crypto only")
     assert not is_scam("Remote junior DevOps, AWS and Docker, contractor")
+
+
+def test_alerta_curto_sem_descricao_nao_perde_stack_inteira(cfg):
+    # alertas do LinkedIn trazem só título/empresa/local: stack fica "não avaliada" (metade), não zero
+    j = Job(source="gmail:linkedin", title="Junior DevOps Engineer", company="Acme", location="Brasil (Remoto)",
+            url="https://www.linkedin.com/jobs/view/1/", text="Junior DevOps Engineer Acme Brasil (Remoto)")
+    nota, motivos = score(j, cfg)
+    assert nota >= cfg["nota"]["minimo"]
+    assert any("não avaliada" in m for m in motivos)
