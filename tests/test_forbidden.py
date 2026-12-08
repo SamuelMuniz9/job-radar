@@ -20,7 +20,8 @@ def test_acha_termo_sem_diferenciar_maiusculas_e_acentos():
 def test_barra_ip_email_e_segredo_mesmo_sem_lista():
     assert check_text("o servidor 10.0.0.15 caiu", [])[0]["tipo"] == "ip"
     assert check_text("fale com fulano@empresa.com.br", [])[0]["tipo"] == "email"
-    assert check_text("token: ghp_abcdefghijklmnopqrstuvwxyz0123456789", [])[0]["tipo"] == "segredo"
+    token_falso = "ghp_" + "a" * 36  # montado em tempo de execução para não parecer segredo no código
+    assert check_text(f"token: {token_falso}", [])[0]["tipo"] == "segredo"
 
 
 def test_texto_limpo_passa():
