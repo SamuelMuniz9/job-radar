@@ -1,0 +1,21 @@
+# Configuração pública (nada pessoal aqui). Para ajustar só na sua máquina: copie para config.local.toml.
+
+[nota]
+minimo = 70          # abaixo disso a vaga vai para "talvez"
+
+[nota.pesos]
+remoto = 30          # remoto aceitando Brasil/LATAM/worldwide
+nivel = 20           # júnior / entry / associate
+stack = 30           # palavras de stack (lista abaixo)
+contrato = 10        # PJ / contractor / B2B / freelance
+ingles = 10          # inglês intermediário basta
+
+[nota.stack]
+palavras = ["aws", "docker", "linux", "ci/cd", "terraform", "kubernetes", "k8s", "github actions",
+            "python", "bash", "ansible", "gitlab ci", "prometheus", "grafana", "cloud"]
+por_palavra = 6      # pontos por palavra encontrada (até o peso de stack)
+
+[reddit]
+subreddits = ["devopsjobs"]
+limite = 50          # posts por chamada (1 chamada por subreddit por execução)
+pausa_segundos = 2   # entre chamadas, além do limite informado pela API

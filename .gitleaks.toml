@@ -1,0 +1,9 @@
+# Regras padrão do gitleaks. Segredos reais (Reddit) ficam só no GitHub Secrets, nunca no repo.
+[extend]
+useDefault = true
+
+# Única exceção: valores FALSOS usados nos testes (prefixo "falso_").
+[allowlist]
+description = "credenciais falsas dos testes"
+regexTarget = "line"
+regexes = ['''falso_[0-9a-z_]+''']
