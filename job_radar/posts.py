@@ -1,6 +1,6 @@
 """Post semanal: junta as fontes do cofre num "brief" para a Central escrever o RASCUNHO e valida o texto.
 
-O robô nunca publica: o Samuel aprova e agenda (LinkedIn: agendador nativo · Instagram: Meta Business Suite).
+O robô nunca publica: a pessoa aprova e agenda (LinkedIn: agendador nativo · Instagram: Meta Business Suite).
 """
 import re
 import time
