@@ -18,5 +18,5 @@ por_palavra = 6      # pontos por palavra encontrada (até o peso de stack)
 
 [reddit]
 subreddits = ["devopsjobs"]
-limite = 50          # posts por chamada (1 chamada por subreddit por execução)
-pausa_segundos = 2   # entre chamadas, além do limite informado pela API
+limite = 50          # posts por chamada (só API, opcional)
+pausa_segundos = 5   # entre subreddits (RSS e API)

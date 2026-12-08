@@ -6,7 +6,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from . import reddit
+from . import reddit, reddit_rss
 from .config import load_config
 from .dedupe import dedupe
 from .export import to_escritorio, to_markdown
@@ -56,6 +56,36 @@ def cmd_reddit(a, cfg) -> int:
     return 0
 
 
+RAIZ_REPO = Path(__file__).resolve().parent.parent
+SAIDA_PADRAO = "~/.local/share/job-radar"
+
+
+def cmd_coletar(a, cfg) -> int:
+    saida = Path(a.saida).expanduser().resolve()
+    if saida == RAIZ_REPO or RAIZ_REPO in saida.parents:
+        print(f"--saida precisa ficar fora do repo (dados não vão para o GitHub): {saida}", file=sys.stderr)
+        return 2
+    hoje = a.hoje or date.today().isoformat()
+    estado = saida / "ultima_leitura_reddit.txt"
+    if not a.forcar and not reddit_rss.pode_ler_hoje(estado, hoje):
+        print(f"Reddit já foi lido hoje ({hoje}); próxima leitura amanhã.")
+        return 0
+    reddit_rss.marcar_leitura(estado, hoje)  # a tentativa conta: com 429 não insiste no mesmo dia
+    try:
+        jobs = reddit_rss.fetch(cfg["reddit"]["subreddits"], pause=cfg["reddit"]["pausa_segundos"],
+                                http=reddit_rss.urllib_http, sleep=reddit_rss.time.sleep)
+    except reddit_rss.RssError as e:
+        print(f"Reddit RSS: {e}", file=sys.stderr)
+        return 3
+    jobs = _pontuar(dedupe(jobs), cfg)
+    minimo = cfg["nota"]["minimo"]
+    _gravar(saida / "vagas_reddit.json", _vagas_json(jobs))
+    _gravar(saida / "vagas_IA.json", to_escritorio(jobs, minimo, hoje))
+    _gravar(saida / f"{hoje}.md", to_markdown(jobs, minimo, hoje))
+    print(f"{len(jobs)} vagas [Hiring], {sum(j.score >= minimo for j in jobs)} na fila → {saida}/vagas_IA.json")
+    return 0
+
+
 def cmd_gmail(a, cfg) -> int:
     emails = json.loads(Path(a.entrada).expanduser().read_text(encoding="utf-8"))
     jobs = _pontuar(dedupe(parse_alerts(emails)), cfg)
@@ -96,10 +126,15 @@ def cmd_post_brief(a, cfg) -> int:
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="job_radar", description=__doc__)
-    p.add_argument("--config", default="config.toml")
+    p.add_argument("--config", default=str(Path(__file__).resolve().parent.parent / "config.toml"))
     sub = p.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("reddit", help="lê r/devopsjobs [Hiring] (GitHub Actions)")
     s.add_argument("--out", required=True)
+    s = sub.add_parser("coletar", help="lê o RSS público do Reddit no PC (1x/dia) e grava fora do repo")
+    s.add_argument("--fonte", choices=["reddit-rss"], default="reddit-rss")
+    s.add_argument("--saida", default=SAIDA_PADRAO)
+    s.add_argument("--hoje")
+    s.add_argument("--forcar", action="store_true", help="ignora o limite de 1 leitura por dia")
     s = sub.add_parser("gmail", help="lê alertas exportados pela Central")
     s.add_argument("--entrada", required=True)
     s.add_argument("--out", required=True)
@@ -119,6 +154,6 @@ def main(argv=None) -> int:
     for sp in sub.choices.values():
         sp.add_argument("--config", default=argparse.SUPPRESS)
     a = p.parse_args(argv)
-    cfg = load_config(a.config) if a.cmd in ("reddit", "gmail", "juntar") else {}
-    return {"reddit": cmd_reddit, "gmail": cmd_gmail, "juntar": cmd_juntar,
+    cfg = load_config(a.config) if a.cmd in ("reddit", "coletar", "gmail", "juntar") else {}
+    return {"reddit": cmd_reddit, "coletar": cmd_coletar, "gmail": cmd_gmail, "juntar": cmd_juntar,
             "checar": cmd_checar, "post-brief": cmd_post_brief}[a.cmd](a, cfg)
