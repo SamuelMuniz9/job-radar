@@ -1,0 +1,36 @@
+name: Radar de vagas
+
+on:
+  schedule:
+    - cron: "0 10 * * *"   # 07:00 em Brasília, 1×/dia (1 chamada por subreddit)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: radar
+  cancel-in-progress: false
+
+jobs:
+  reddit:
+    name: Reddit [Hiring] → nota
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Ler r/devopsjobs (só leitura, API oficial)
+        env:
+          REDDIT_CLIENT_ID: ${{ secrets.REDDIT_CLIENT_ID }}
+          REDDIT_CLIENT_SECRET: ${{ secrets.REDDIT_CLIENT_SECRET }}
+          REDDIT_USERNAME: ${{ secrets.REDDIT_USERNAME }}
+        run: python -m job_radar reddit --out out/vagas_reddit.json
+      # Só posts públicos do Reddit + nota. A Central baixa com `gh run download -n vagas-reddit`.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vagas-reddit
+          path: out/vagas_reddit.json
+          retention-days: 7

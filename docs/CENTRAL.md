@@ -1,0 +1,30 @@
+# Rotina da Central (PC do Samuel)
+
+> Roda no PC, com o conector do Gmail **só leitura**. Nada aqui aplica, publica ou envia mensagem.
+
+## Vagas (todo dia, quando o PC liga)
+1. Gmail: buscar `label:vagas newer_than:2d` (o filtro/marcador o Samuel cria no próprio Gmail).
+2. Salvar os e-mails em `~/Downloads/gmail_alertas.json` no formato
+   `[{"from": "...", "subject": "...", "date": "ISO", "body": "texto puro"}]`.
+3. Baixar o resultado do robô (se houver): `gh run download -R <usuario>/job-radar -n vagas-reddit -D out/`.
+4. No repo:
+   ```bash
+   python -m job_radar gmail --entrada ~/Downloads/gmail_alertas.json --out out/vagas_gmail.json
+   python -m job_radar juntar out/vagas_reddit.json out/vagas_gmail.json \
+     --escritorio ~/Downloads/vagas_IA.json --md "<cofre>/Carreira/Vagas/$(date +%F).md"
+   ```
+5. Samuel abre o app Escritório → Conta → **Importar** `vagas_IA.json` (id estável: importar 2× não duplica).
+6. Apagar `~/Downloads/gmail_alertas.json` depois de usar.
+
+## Preparar candidatura (quando o Samuel toca "Preparar")
+- Ler a vaga + CV mestre (`<cofre>/Carreira/Candidaturas/`), gerar CV e carta **PT + EN** em
+  `<cofre>/Carreira/Candidaturas/AAAA-MM-DD_<empresa>/`.
+- Rodar `python -m job_radar checar <arquivo> --termos <cofre>/Carreira/termos_proibidos.txt` antes de entregar.
+- Quem abre o link e aplica é o Samuel.
+
+## Post da semana (domingo 19h)
+```bash
+python -m job_radar post-brief --cofre "<cofre>" --out "<cofre>/Carreira/Ideias_de_Posts/$(date +%F)_rascunho.md"
+```
+- Escrever o rascunho nas seções `## LinkedIn` e `## Instagram`, rodar `checar`, avisar o Samuel.
+- Ele aprova, agenda o LinkedIn (agendador nativo) e o Instagram (Meta Business Suite).
