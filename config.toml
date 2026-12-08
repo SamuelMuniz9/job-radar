@@ -2,6 +2,7 @@
 
 [nota]
 minimo = 70          # abaixo disso a vaga vai para "talvez"
+teto_so_regiao = 40  # vaga remota só EUA/UE/UK sem "worldwide" nunca passa disso
 
 [nota.pesos]
 remoto = 30          # remoto aceitando Brasil/LATAM/worldwide

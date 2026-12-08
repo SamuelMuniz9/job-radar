@@ -1,0 +1,91 @@
+"""Nota de aderência 0–100 ao perfil DevOps/Cloud Jr 100% remoto. Explica cada ponto em `motivos`."""
+import re
+import unicodedata
+
+from .models import Job
+
+GOLPE = [
+    r"\btelegram\b", r"\bwhatsapp\b", r"registration fee", r"\bpay (a|the)\b.*\bfee\b", r"taxa de (inscri|cadastro)",
+    r"pague (a|uma) taxa", r"\busdt\b", r"\bcrypto(currency)? (only|payment)", r"payment in .*crypto",
+    r"treinamento pago", r"paid training", r"send (us )?your (bank|card)",
+]
+REMOTO = r"\b(remote|remoto|home ?office|anywhere|fully distributed)\b"
+NAO_REMOTO = r"\b(on-?site|onsite|presencial|in-office|hybrid|h[ií]brido)\b"
+MUNDO = r"\b(worldwide|anywhere|global|latam|latin america|south america|americas|brazil|brasil)\b"
+SO_REGIAO = (r"\b(us|usa|u\.s\.|united states|eu|europe|uk|canada)[ -]?(only|based|residents?)\b"
+             r"|\bmust (be|reside) in the (us|eu|uk)\b|\bonly (us|eu|uk)\b")
+JUNIOR = r"\b(junior|jr\.?|j[uú]nior|entry[- ]level|associate|graduate|trainee|0-2 years|1-2 years)\b"
+SENIOR = r"\b(senior|sr\.?|s[eê]nior|lead|staff|principal|head of|[5-9]\+? years|1\d\+? years)\b"
+CONTRATO = r"\b(contractor|contract|pj|b2b|freelance|freelancer|independent contractor)\b"
+INGLES_FORTE = r"\b(native|fluent|c1|c2|bilingual)\b.{0,20}\benglish\b|\benglish\b.{0,20}\b(native|fluent)\b"
+
+
+def _norm(s: str) -> str:
+    return unicodedata.normalize("NFC", s or "").lower()
+
+
+def is_scam(texto: str) -> bool:
+    t = _norm(texto)
+    return any(re.search(p, t) for p in GOLPE)
+
+
+def score(job: Job, cfg: dict) -> tuple[int, list[str]]:
+    t = _norm(" ".join([job.title, job.location, job.company, job.text]))
+    if is_scam(t):
+        return 0, ["golpe: pede taxa, Telegram/WhatsApp ou cripto — descartada"]
+
+    pesos = cfg["nota"]["pesos"]
+    motivos: list[str] = []
+    total = 0
+    so_regiao = False
+
+    # remoto
+    p = pesos["remoto"]
+    if re.search(NAO_REMOTO, t) and not re.search(REMOTO, t):
+        pts, m = 0, "remoto: não (presencial/híbrido)"
+    elif re.search(REMOTO, t) and re.search(SO_REGIAO, t) and not re.search(MUNDO, t):
+        pts, m = round(p / 6), "remoto: só EUA/UE/UK, sem worldwide"
+        so_regiao = True
+    elif re.search(REMOTO, t) and re.search(MUNDO, t):
+        pts, m = p, "remoto: aceita Brasil/LATAM/worldwide"
+    elif re.search(REMOTO, t):
+        pts, m = round(p * 2 / 3), "remoto: sem região informada"
+    else:
+        pts, m = 0, "remoto: não informado"
+    total += pts
+    motivos.append(f"{m} (+{pts})")
+
+    # nível
+    p = pesos["nivel"]
+    if re.search(SENIOR, t) and not re.search(JUNIOR, t):
+        pts, m = 0, "nível: sênior/lead"
+    elif re.search(JUNIOR, t):
+        pts, m = p, "nível: júnior/entry"
+    else:
+        pts, m = p // 2, "nível: não informado"
+    total += pts
+    motivos.append(f"{m} (+{pts})")
+
+    # stack
+    st = cfg["nota"]["stack"]
+    achou = [w for w in st["palavras"] if re.search(r"(?<![a-z0-9])" + re.escape(w) + r"(?![a-z0-9])", t)]
+    pts = min(pesos["stack"], len(achou) * st["por_palavra"])
+    total += pts
+    motivos.append(f"stack: {', '.join(achou) or 'nenhuma'} (+{pts})")
+
+    # contrato
+    pts = pesos["contrato"] if re.search(CONTRATO, t) else 0
+    total += pts
+    motivos.append(f"contrato: {'PJ/contractor' if pts else 'não informado'} (+{pts})")
+
+    # inglês
+    pts = pesos["ingles"] // 2 if re.search(INGLES_FORTE, t) else pesos["ingles"]
+    total += pts
+    motivos.append(f"inglês: {'fluente/nativo exigido' if pts < pesos['ingles'] else 'ok'} (+{pts})")
+
+    if so_regiao:  # decisão 07/12: vaga só EUA/UE sem "worldwide" → nota baixa (teto)
+        teto = cfg["nota"].get("teto_so_regiao", 40)
+        if total > teto:
+            motivos.append(f"teto: só EUA/UE/UK → máx. {teto}")
+            total = teto
+    return max(0, min(100, total)), motivos

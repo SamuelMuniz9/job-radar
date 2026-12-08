@@ -1,0 +1,70 @@
+from job_radar.models import Job
+from job_radar.score import is_scam, score
+
+
+def job(title, text="", location=""):
+    return Job(source="teste", title=title, url="https://exemplo.com/1", text=text, location=location)
+
+
+def test_vaga_ideal_passa_do_minimo(cfg):
+    j = job("[Hiring] Junior DevOps Engineer (Remote, Worldwide)",
+            "Contractor role. AWS, Docker, Linux, Terraform, GitHub Actions, Kubernetes.")
+    nota, motivos = score(j, cfg)
+    assert nota >= cfg["nota"]["minimo"]
+    assert any("remoto" in m for m in motivos)
+
+
+def test_senior_presencial_fica_baixo(cfg):
+    j = job("[Hiring] Senior SRE - onsite in Berlin", "AWS, Kubernetes, 8+ years")
+    nota, _ = score(j, cfg)
+    assert nota < cfg["nota"]["minimo"]
+
+
+def test_remoto_so_eua_sem_worldwide_tem_nota_baixa_de_remoto(cfg):
+    so_eua = job("[Hiring] Junior DevOps (Remote - US only)", "AWS Docker Linux Terraform Kubernetes contractor")
+    mundo = job("[Hiring] Junior DevOps (Remote - worldwide)", "AWS Docker Linux Terraform Kubernetes contractor")
+    assert score(so_eua, cfg)[0] < score(mundo, cfg)[0]
+    assert score(so_eua, cfg)[0] < cfg["nota"]["minimo"]
+
+
+def test_eu_only_tambem_cai(cfg):
+    j = job("[Hiring] Junior Cloud Engineer, Remote (EU only)", "AWS Docker Linux Terraform contractor")
+    assert score(j, cfg)[0] < cfg["nota"]["minimo"]
+
+
+def test_latam_e_brasil_contam_como_remoto_ok(cfg):
+    j = job("Engenheiro DevOps Júnior — remoto (Brasil), PJ", "AWS, Docker, Linux, Terraform, CI/CD")
+    assert score(j, cfg)[0] >= cfg["nota"]["minimo"]
+
+
+def test_stack_tem_teto_no_peso(cfg):
+    texto = " ".join(cfg["nota"]["stack"]["palavras"])
+    _, motivos = score(job("DevOps", texto), cfg)
+    stack = [m for m in motivos if m.startswith("stack")][0]
+    assert f"+{cfg['nota']['pesos']['stack']}" in stack
+
+
+def test_ingles_fluente_exigido_perde_pontos(cfg):
+    base = "Junior DevOps remote worldwide contractor AWS Docker Linux Terraform"
+    assert score(job("x", base + " native English required"), cfg)[0] < score(job("x", base), cfg)[0]
+
+
+def test_nota_fica_entre_0_e_100(cfg):
+    texto = " ".join(cfg["nota"]["stack"]["palavras"]) + " junior remote worldwide contractor"
+    nota, _ = score(job("x", texto), cfg)
+    assert 0 <= nota <= 100
+
+
+def test_golpe_zera_a_nota(cfg):
+    j = job("[Hiring] Junior DevOps remote worldwide",
+            "AWS Docker. Contact me on Telegram, pay a small registration fee to start")
+    nota, motivos = score(j, cfg)
+    assert nota == 0
+    assert motivos[0].startswith("golpe")
+
+
+def test_is_scam_detecta_sinais():
+    assert is_scam("Message me on telegram @fulano")
+    assert is_scam("pague a taxa de inscrição")
+    assert is_scam("payment in USDT crypto only")
+    assert not is_scam("Remote junior DevOps, AWS and Docker, contractor")
