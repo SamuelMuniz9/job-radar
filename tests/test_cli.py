@@ -33,7 +33,7 @@ def test_reddit_grava_json_e_resumo_do_job(monkeypatch, tmp_path):
 
 def test_gmail_e_juntar_geram_arquivo_do_escritorio_e_nota(tmp_path):
     g = tmp_path / "g.json"
-    assert cli.main(["gmail", "--entrada", str(FIX / "gmail_alertas.json"), "--out", str(g),
+    assert cli.main(["gmail", "--entrada", str(FIX / "alertas_exemplo.json"), "--out", str(g),
                      "--config", str(RAIZ / "config.toml")]) == 0
     esc, md = tmp_path / "vagas_IA.json", tmp_path / "2026-12-07.md"
     assert cli.main(["juntar", str(g), str(g), "--escritorio", str(esc), "--md", str(md),

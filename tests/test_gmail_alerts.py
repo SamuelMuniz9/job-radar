@@ -7,7 +7,7 @@ FIX = Path(__file__).parent / "fixtures"
 
 
 def carregar():
-    return json.loads((FIX / "gmail_alertas.json").read_text())
+    return json.loads((FIX / "alertas_exemplo.json").read_text())
 
 
 def test_extrai_vagas_do_alerta_do_linkedin_sem_abrir_o_site():
