@@ -13,7 +13,11 @@ VAGA_URL = re.compile(
     r"https?://[^\s<>\"]*(?:linkedin\.com/(?:comm/)?jobs/view/\d+|indeed\.com/(?:rc/clk|viewjob|pagead/clk)"
     r"|glassdoor\.com[^\s]*/job-listing/|gupy\.io/jobs/\d+)[^\s<>\"]*", re.I)
 URL = re.compile(r"https?://\S+")
-LIXO = re.compile(r"^(-{3,}|view job:?|ver vaga:?|apply|candidatar|see all jobs|ver todas)$", re.I)
+LIXO = re.compile(
+    r"^(-{3,}|view job:?|ver vaga:?|visualizar vaga:?|apply|candidatar|see all jobs|ver todas.*"
+    r"|esta empresa est[aá] contratando|candidate-se com curr[ií]culo e perfil|candidatura simplificada"
+    r"|this company is (actively )?hiring|easy apply|promovida|promoted|seja um dos primeiros.*|be an early applicant"
+    r"|seu alerta de vaga em:.*|your job alert for:.*)$", re.I)
 
 
 def _fonte(remetente: str) -> str | None:
@@ -51,7 +55,7 @@ def parse_alerts(emails: list[dict]) -> list[Job]:
             m = VAGA_URL.search(ln)
             if not m:
                 continue
-            bloco = _linhas_antes(linhas, i, 4)
+            bloco = _linhas_antes(linhas, i, 3 if fonte == "linkedin" else 4)
             if not bloco:
                 continue
             title, company, location, extra = (bloco + ["", "", "", ""])[:4]

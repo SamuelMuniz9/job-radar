@@ -38,3 +38,13 @@ def test_email_que_nao_e_alerta_de_vaga_e_ignorado():
 def test_entrada_vazia_ou_estranha_nao_quebra():
     assert parse_alerts([]) == []
     assert parse_alerts([{"from": "x"}]) == []
+
+
+def test_formato_real_ptbr_do_linkedin_ignora_cabecalho_e_avisos():
+    body = (FIX / "alerta_linkedin_ptbr.txt").read_text()
+    jobs = parse_alerts([{"from": "jobalerts-noreply@linkedin.com", "body": body, "date": "2026-12-07"}])
+    assert [(j.title, j.company, j.location) for j in jobs] == [
+        ("DevOps Engineer | LATAM", "Empresa Alfa", "Brasil"),
+        ("Cloud Engineer Jr", "Empresa Beta", "São Paulo, SP"),
+    ]
+    assert jobs[1].url == "https://www.linkedin.com/jobs/view/2222222222/"
