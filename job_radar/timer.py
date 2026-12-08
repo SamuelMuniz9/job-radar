@@ -1,0 +1,47 @@
+"""Gera o timer diário do systemd --user (sem sudo). Instalar/ativar é com o usuário."""
+import sys
+from pathlib import Path
+
+DESCRICAO = "job-radar: lê o RSS do Reddit 1x/dia e prepara a fila de vagas"
+
+
+def render_units(repo: Path, python: Path, hora: str = "07:00:00") -> tuple[str, str]:
+    service = f"""[Unit]
+Description={DESCRICAO}
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory={repo}
+ExecStart={python} -m job_radar coletar --fonte reddit-rss
+Nice=10
+"""
+    timer = f"""[Unit]
+Description=Agenda diária do job-radar
+
+[Timer]
+OnCalendar=*-*-* {hora}
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target
+"""
+    return service, timer
+
+
+def instalar(imprimir: bool = False) -> int:
+    repo = Path(__file__).resolve().parent.parent
+    python = Path(sys.executable)
+    service, timer = render_units(repo, python)
+    if imprimir:
+        print("# job-radar.service\n" + service + "\n# job-radar.timer\n" + timer)
+        return 0
+    pasta = Path.home() / ".config" / "systemd" / "user"
+    pasta.mkdir(parents=True, exist_ok=True)
+    (pasta / "job-radar.service").write_text(service)
+    (pasta / "job-radar.timer").write_text(timer)
+    print(f"Unidades gravadas em {pasta}. Agora: systemctl --user daemon-reload && "
+          "systemctl --user enable --now job-radar.timer")
+    return 0

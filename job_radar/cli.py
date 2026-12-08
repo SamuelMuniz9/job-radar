@@ -6,7 +6,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from . import reddit, reddit_rss
+from . import reddit, reddit_rss, timer
 from .config import load_config
 from .dedupe import dedupe
 from .export import to_escritorio, to_markdown
@@ -135,6 +135,8 @@ def main(argv=None) -> int:
     s.add_argument("--saida", default=SAIDA_PADRAO)
     s.add_argument("--hoje")
     s.add_argument("--forcar", action="store_true", help="ignora o limite de 1 leitura por dia")
+    s = sub.add_parser("instalar-timer", help="grava o timer diário em ~/.config/systemd/user (sem sudo)")
+    s.add_argument("--imprimir", action="store_true", help="só mostra as unidades, não grava")
     s = sub.add_parser("gmail", help="lê alertas exportados pela Central")
     s.add_argument("--entrada", required=True)
     s.add_argument("--out", required=True)
@@ -155,5 +157,7 @@ def main(argv=None) -> int:
         sp.add_argument("--config", default=argparse.SUPPRESS)
     a = p.parse_args(argv)
     cfg = load_config(a.config) if a.cmd in ("reddit", "coletar", "gmail", "juntar") else {}
+    if a.cmd == "instalar-timer":
+        return timer.instalar(a.imprimir)
     return {"reddit": cmd_reddit, "coletar": cmd_coletar, "gmail": cmd_gmail, "juntar": cmd_juntar,
             "checar": cmd_checar, "post-brief": cmd_post_brief}[a.cmd](a, cfg)
