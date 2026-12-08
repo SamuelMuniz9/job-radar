@@ -6,11 +6,13 @@
 1. Gmail: buscar `label:vagas newer_than:2d` (o filtro/marcador a pessoa cria no próprio Gmail).
 2. Salvar os e-mails em `~/Downloads/gmail_alertas.json` no formato
    `[{"from": "...", "subject": "...", "date": "ISO", "body": "texto puro"}]`.
-3. Baixar o resultado do robô (se houver): `gh run download -R <usuario>/job-radar -n vagas-reddit -D out/`.
+3. O Reddit já foi lido às 07:00 pelo timer (`~/.local/share/job-radar/vagas_reddit.json`). Se o log mostrar
+   429/bloqueio (`journalctl --user -u job-radar`), seguir só com o Gmail — **não** rodar `--forcar` no mesmo dia.
 4. No repo:
    ```bash
-   python -m job_radar gmail --entrada ~/Downloads/gmail_alertas.json --out out/vagas_gmail.json
-   python -m job_radar juntar out/vagas_reddit.json out/vagas_gmail.json \
+   D=~/.local/share/job-radar
+   .venv/bin/python -m job_radar gmail --entrada ~/Downloads/gmail_alertas.json --out $D/vagas_gmail.json
+   .venv/bin/python -m job_radar juntar $D/vagas_reddit.json $D/vagas_gmail.json \
      --escritorio ~/Downloads/vagas_IA.json --md "<cofre>/Carreira/Vagas/$(date +%F).md"
    ```
 5. A pessoa abre o app Escritório → Conta → **Importar da Matriz** → `vagas_IA.json` (id estável: importar 2× não duplica).

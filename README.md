@@ -8,18 +8,19 @@ O robô **busca, dá nota e prepara**. Quem decide, aplica e publica é a pessoa
 ## O que faz
 | Etapa | Onde roda | Saída |
 |---|---|---|
-| Lê r/devopsjobs **[Hiring]** (API oficial, só leitura) | GitHub Actions, cron 07:00 BRT | artifact `vagas-reddit` (7 dias) |
+| Lê r/devopsjobs **[Hiring]** pelo **RSS público** (sem app, sem login) | PC, `systemd --user` timer 07:00, 1×/dia | `~/.local/share/job-radar/` |
 | Lê alertas de vaga que **já chegaram no Gmail** (LinkedIn, Indeed…) | PC, assistente com conector só leitura | `vagas_gmail.json` |
-| Junta, tira repetidas, barra golpe, dá **nota 0–100** com motivos | PC | JSON que o app pessoal importa + nota `.md` |
+| Junta, tira repetidas, barra golpe, dá **nota 0–100** com motivos | PC | `vagas_IA.json` (app pessoal importa) + nota `.md` |
 | Junta os estudos da semana num **rascunho de post** e checa privacidade | PC | `.md` para aprovar |
+| **CI**: lint + testes + gitleaks | GitHub Actions | badge verde |
 
 ```mermaid
 flowchart LR
-  A[Actions cron] -->|API oficial, GET| R[(r/devopsjobs)]
-  A --> J[vagas_reddit.json]
-  G[(Gmail: marcador vagas)] -->|conector só leitura| C[PC / Central]
-  J -->|gh run download| C
-  C -->|nota ≥ 70| E[App pessoal: fila do dia]
+  T[systemd --user timer 07:00] --> C[job_radar coletar]
+  C -->|1 GET/dia, RSS público| R[(r/devopsjobs)]
+  G[(Gmail: marcador vagas)] -->|conector só leitura| J[job_radar juntar]
+  C --> J
+  J -->|nota ≥ 70| E[App pessoal: fila do dia]
   E --> P{{Pessoa decide e aplica}}
 ```
 
@@ -31,44 +32,47 @@ Golpe (taxa, Telegram/WhatsApp, cripto): **0**. Ajuste local em `config.local.to
 ## Riscos de ban e por que são baixos
 - **LinkedIn — zero contato.** Nada de login, scraping, extensão ou auto-apply (os termos proíbem e dão ban).
   O projeto só lê **e-mails de alerta que o próprio LinkedIn mandou**; os links são só exibidos. Quem clica é a pessoa.
-- **Reddit — só leitura pela API oficial.** OAuth *application-only* (app “script”, sem senha da conta),
-  **1 GET por subreddit por dia**, pausa entre chamadas, respeita `x-ratelimit-*`, para no 1º 429 (não insiste) e
-  usa User-Agent no formato exigido (`linux:job-radar:vX (by /u/usuario)`). Nunca posta, comenta, vota ou manda DM.
-  Conta separada, só para o app.
+- **Reddit — nenhuma conta envolvida.** Lê o **feed RSS público**, que o Reddit oferece para leitores de feed:
+  sem app, sem login, sem cookie, então **não há conta para ser banida**. 1 GET por subreddit por dia (arquivo de
+  estado), pausa entre chamadas e User-Agent descritivo. Se vier **429/403/404**, para na hora e só tenta no dia seguinte.
+  Roda no PC porque IP de nuvem costuma ser bloqueado. Pior caso: o feed falha naquele dia.
+  *(Há um coletor pela API oficial (`job_radar reddit`), desligado: o Reddit não libera app para conta nova.)*
 - **Gmail — fora da nuvem.** O token do Gmail **não** vai para o GitHub; a leitura acontece no PC, só no marcador `vagas`.
 - **Instagram/LinkedIn (posts) — agendamento manual** nas ferramentas oficiais (Meta Business Suite e agendador nativo).
 - **Volume humano:** sem candidatura em massa; CV/carta só quando a pessoa pede.
 
 ## Privacidade (repo público)
 - Nenhum dado pessoal aqui: CV, perfil, contatos e nomes de empregador ficam **fora do repo** (cofre pessoal).
-- `.gitignore` bloqueia `vagas_*.json`, `gmail_alertas*.json`, `cv*`, `perfil*`, `termos_proibidos*`, `*.local.toml`.
-- **gitleaks** varre o histórico inteiro no CI; testes só usam valores `falso_*`.
+- `coletar` **recusa** gravar dentro do repo; `.gitignore` bloqueia `vagas_*.json`, `gmail_alertas*.json`, `cv*`,
+  `perfil*`, `termos_proibidos*`, `*.local.toml`.
+- **gitleaks** varre o histórico inteiro no CI; testes só usam valores falsos.
 - `checar` barra nome do empregador/clientes (lista fora do repo), IP, e-mail e segredos em post e carta.
 
-## Configurar (uma vez)
-1. Reddit (conta separada): <https://www.reddit.com/prefs/apps> → *create app* → tipo **script** →
-   redirect `http://localhost:8080`. Anote o *client id* (abaixo do nome) e o *secret*.
-2. GitHub → repo → *Settings → Secrets and variables → Actions*: `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET`,
-   `REDDIT_USERNAME`. **Nunca** no código, no chat ou em arquivo.
-3. Gmail: criar filtro para os alertas (ex.: `from:(jobalerts-noreply@linkedin.com OR alert@indeed.com)`) →
-   aplicar marcador **vagas**.
-4. Rodar uma vez: *Actions → Radar de vagas → Run workflow*.
-
-## Uso local
+## Instalar no PC (sem sudo)
 ```bash
-python -m venv .venv && .venv/bin/pip install -e ".[dev]"
-.venv/bin/pytest -q
-python -m job_radar gmail --entrada ~/Downloads/gmail_alertas.json --out out/vagas_gmail.json
-python -m job_radar juntar out/*.json --escritorio ~/Downloads/vagas_IA.json --md out/hoje.md
-python -m job_radar post-brief --cofre ~/cofre --out out/rascunho.md
-python -m job_radar checar out/rascunho.md --termos ~/cofre/Carreira/termos_proibidos.txt
+python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
+.venv/bin/python -m job_radar instalar-timer          # grava ~/.config/systemd/user/job-radar.{service,timer}
+systemctl --user daemon-reload && systemctl --user enable --now job-radar.timer
+systemctl --user list-timers job-radar.timer          # conferir próximo disparo
+```
+`Persistent=true`: se o PC estava desligado às 07:00, roda assim que ligar. Log: `journalctl --user -u job-radar`.
+
+## Uso manual
+```bash
+.venv/bin/python -m job_radar coletar --fonte reddit-rss          # 1×/dia; --forcar ignora o limite
+.venv/bin/python -m job_radar gmail --entrada ~/Downloads/gmail_alertas.json --out ~/.local/share/job-radar/vagas_gmail.json
+.venv/bin/python -m job_radar juntar ~/.local/share/job-radar/vagas_*.json --escritorio ~/Downloads/vagas_IA.json
+.venv/bin/python -m job_radar post-brief --cofre ~/cofre --out ~/cofre/rascunho.md
+.venv/bin/python -m job_radar checar ~/cofre/rascunho.md --termos ~/cofre/Carreira/termos_proibidos.txt
 ```
 Rotina completa do assistente: [docs/CENTRAL.md](docs/CENTRAL.md).
 
 ## Decisões (e o que isso mostra de DevOps)
-- **Cron no GitHub Actions** com segredos no GitHub Secrets, `permissions: contents: read`, `timeout-minutes` e `concurrency`.
+- **Agendamento sem root**: `systemd --user` timer com `Persistent=true` e `RandomizedDelaySec`; unidades geradas e
+  validadas por teste (`systemd-analyze verify`).
 - **CI**: ruff + pytest + gitleaks no histórico completo. Stdlib only (zero dependência em runtime).
-- **Menor privilégio**: o segredo mais sensível (Gmail) nunca sai do PC; o Reddit usa token só leitura.
-- **Falha segura**: erro/429 para o job (o GitHub avisa por e-mail) e nada parcial chega na fila.
-- **Por que não scraping**: risco de ban e termos de uso > ganho. Fontes oficiais ou e-mail.
+- **Menor privilégio**: nenhuma credencial do Reddit; o segredo mais sensível (Gmail) nunca sai do PC.
+- **Falha segura**: 429/bloqueio para o coletor, conta como a leitura do dia e nada parcial chega na fila.
+- **Plano B documentado**: API oficial pronta, desligada até haver app aprovado (workflow manual e condicional).
+- **Por que não scraping**: risco de ban e termos de uso > ganho. Só fontes oficiais, feed público ou e-mail.
 - Fase 2: `[For Hire]` como rascunho manual, mais fontes por RSS/API oficial, métricas semanais.
