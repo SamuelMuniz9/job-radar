@@ -102,3 +102,10 @@ def test_sdet_junior_remoto_entra_na_fila(cfg):
 def test_latam_sem_dizer_remoto_ganha_parcial(cfg):
     _, motivos = score(alerta("DevOps Engineer | LATAM", "Brasil"), cfg)
     assert any("LATAM/Brasil" in m and "(+10)" in m for m in motivos)
+
+
+def test_whatsapp_ou_telegram_como_empresa_nao_e_golpe():
+    assert not is_scam("Product Manager, WhatsApp - Brazil WhatsApp São Paulo, SP")
+    assert not is_scam("Backend Engineer Telegram Dubai")
+    assert is_scam("Envie seu currículo pelo WhatsApp (11) 9xxxx")
+    assert is_scam("apply via telegram")

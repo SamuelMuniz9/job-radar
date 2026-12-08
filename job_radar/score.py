@@ -5,7 +5,11 @@ import unicodedata
 from .models import Job
 
 GOLPE = [
-    r"\btelegram\b", r"\bwhatsapp\b", r"registration fee", r"\bpay (a|the)\b.*\bfee\b", r"taxa de (inscri|cadastro)",
+    # Telegram/WhatsApp só contam com verbo de contato (a empresa WhatsApp/Telegram não é golpe)
+    r"\b(contact|message|chat|text|dm|reach|apply|send|fale|chame|chama|contato|envie|mande|candidate-se)\b"
+    r".{0,40}\b(telegram|whatsapp)\b",
+    r"\b(via|pelo|pela|no|on|by) (telegram|whatsapp)\b", r"registration fee",
+    r"\bpay (a|the)\b.*\bfee\b", r"taxa de (inscri|cadastro)",
     r"pague (a|uma) taxa", r"\busdt\b", r"\bcrypto(currency)? (only|payment)", r"payment in .*crypto",
     r"treinamento pago", r"paid training", r"send (us )?your (bank|card)",
 ]
