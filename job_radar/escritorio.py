@@ -2,8 +2,9 @@
 
 - `login`: e-mail e senha digitados pela pessoa no terminal → token GoTrue. Guarda SÓ url, publishable key,
   refresh_token e user_id em ~/.config/job-radar/supabase.json (chmod 600). Senha e access token nunca são gravados.
-- `push`: refresh do token (salva o novo, o Supabase rotaciona) e INSERT em public.items (kind='task').
-  `resolution=ignore-duplicates`: tarefa que já existe (feita/editada no app) nunca é sobrescrita.
+- `push`: refresh do token (salva o novo, o Supabase rotaciona), lê as tarefas que já existem e envia:
+  vaga nova entra inteira; vaga que já existe (inclusive a importada antes por JSON, `mx-vaga-…`) recebe SÓ
+  os campos do robô (link, desc, note). Feito, título e edições da pessoa nunca são tocados.
 - A RLS do banco (auth.uid() = user_id) garante que só a própria conta é tocada. service_role é recusada.
 """
 import hashlib
@@ -83,18 +84,60 @@ def login(url: str, key: str, email: str, senha: str, path=CONFIG, http=urllib_h
     return {"user_id": cfg["user_id"]}
 
 
+ROBO = ("link", "desc", "note")  # únicos campos que o robô atualiza numa tarefa que já existe
+
+
+def _desc(j: Job) -> str:
+    porque = [re.sub(r"\s*\(\+\d+\)$", "", r) for r in j.reasons
+              if "não informado" not in r and "não avaliad" not in r and "(+0)" not in r]
+    partes = [f"Nota {j.score}"] + porque[:2] + ([j.location] if j.location else [])
+    return " · ".join(partes)[:160]
+
+
+def _hash(j: Job) -> str:
+    return hashlib.sha1(canonical_url(j.url).encode()).hexdigest()[:12]
+
+
 def task_rows(jobs: list[Job], minimo: int, today: str, user_id: str) -> list[dict]:
     rows = []
     for j in sorted(jobs, key=lambda x: -(x.score or 0)):
         if (j.score or 0) < minimo:
             continue
-        tid = "jr-" + hashlib.sha1(canonical_url(j.url).encode()).hexdigest()[:12]
+        tid = "jr-" + _hash(j)
         nome = " · ".join(x for x in (j.title.replace("[Hiring]", "").strip(), j.company) if x)
         nota = f"Vaga ({j.source}): {j.url}\n" + "; ".join(j.reasons) + "\nVocê aplica — o robô nunca aplica."
         data = {"id": tid, "title": f"🎯 {j.score} · {nome}", "due": today, "area": "carreira", "done": False,
-                "doneAt": None, "top3Date": None, "createdAt": today, "note": nota}
+                "doneAt": None, "top3Date": None, "createdAt": today, "note": nota,
+                "link": canonical_url(j.url), "desc": _desc(j)}
         rows.append({"user_id": user_id, "kind": "task", "id": tid, "data": data, "deleted": False})
     return rows
+
+
+def _mesclar_existentes(cfg: dict, access: str, rows: list[dict], http) -> list[dict]:
+    """Tarefa que já existe (jr-… ou mx-vaga-… do import por JSON) recebe só os campos do robô."""
+    ids = []
+    for r in rows:
+        ids += [r["id"], "mx-vaga-" + r["id"].removeprefix("jr-")]
+    filtro = ",".join(f'"{i}"' for i in ids)
+    status, _, raw = http("GET", f"{cfg['url']}/rest/v1/items?select=id,data,deleted&kind=eq.task"
+                                 f"&id=in.({filtro})", _headers(cfg["key"], access))
+    if status != 200:
+        raise EscritorioError(f"leitura das tarefas recusada: HTTP {status}")
+    lidos = json.loads(raw or b"[]")
+    apagados = {e["id"] for e in lidos if e.get("deleted")}
+    existe = {e["id"]: e["data"] for e in lidos if not e.get("deleted")}
+    out = []
+    for r in rows:
+        mx = "mx-vaga-" + r["id"].removeprefix("jr-")
+        if r["id"] in apagados or mx in apagados:
+            continue  # a pessoa apagou: o robô não ressuscita
+        alvo = r["id"] if r["id"] in existe else mx if mx in existe else None
+        if alvo is None:
+            out.append(r)
+            continue
+        data = dict(existe[alvo]) | {k: r["data"][k] for k in ROBO}
+        out.append({**r, "id": alvo, "data": data})
+    return out
 
 
 def push(jobs: list[Job], minimo: int, today: str, path=CONFIG, http=urllib_http) -> int:
@@ -111,7 +154,10 @@ def push(jobs: list[Job], minimo: int, today: str, path=CONFIG, http=urllib_http
     _salvar(path, cfg)  # o Supabase rotaciona: o token velho deixa de valer
     for r in rows:
         r["user_id"] = cfg["user_id"]
-    h = _headers(cfg["key"], d["access_token"]) | {"Prefer": "resolution=ignore-duplicates,return=minimal"}
+    rows = _mesclar_existentes(cfg, d["access_token"], rows, http)
+    if not rows:
+        return 0
+    h = _headers(cfg["key"], d["access_token"]) | {"Prefer": "resolution=merge-duplicates,return=minimal"}
     status, _, raw = http("POST", f"{cfg['url']}/rest/v1/items?on_conflict=user_id,kind,id", h,
                           json.dumps(rows).encode())
     if status not in (200, 201, 204):

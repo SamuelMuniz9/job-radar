@@ -80,18 +80,18 @@ def test_id_estavel_entre_dias():
     assert a == b
 
 
-def test_push_faz_refresh_salva_token_novo_e_insere_sem_sobrescrever(tmp_path):
+def test_push_faz_refresh_salva_token_novo_e_envia(tmp_path):
     cfg = tmp_path / "c.json"
     cfg.write_text(json.dumps({"url": URL, "key": KEY, "refresh_token": "falso_refresh_1", "user_id": "u1"}))
-    http = FakeHttp([tok(refresh="falso_refresh_2", uid="u1"), (201, {}, b"")])
+    http = FakeHttp([tok(refresh="falso_refresh_2", uid="u1"), (200, {}, b"[]"), (201, {}, b"")])
     n = esc.push([vaga()], minimo=70, today="2026-12-09", path=cfg, http=http)
     assert n == 1
-    ref, ins = http.chamadas
+    ref, _, ins = http.chamadas
     assert ref["url"] == f"{URL}/auth/v1/token?grant_type=refresh_token"
     assert ref["data"] == {"refresh_token": "falso_refresh_1"}
     assert json.loads(cfg.read_text())["refresh_token"] == "falso_refresh_2"  # rotação guardada
     assert ins["url"] == f"{URL}/rest/v1/items?on_conflict=user_id,kind,id"
-    assert "ignore-duplicates" in ins["headers"]["Prefer"]  # tarefa já existente (feita/editada) não é tocada
+    assert "merge-duplicates" in ins["headers"]["Prefer"]  # existentes já vêm mescladas (ver testes abaixo)
     assert ins["headers"]["Authorization"] == "Bearer falso_access"
     assert ins["data"][0]["kind"] == "task"
 
@@ -111,3 +111,59 @@ def test_push_sem_credencial_ou_com_erro_avisa(tmp_path):
     cfg.write_text(json.dumps({"url": URL, "key": KEY, "refresh_token": "r", "user_id": "u1"}))
     with pytest.raises(esc.EscritorioError, match="401"):
         esc.push([vaga()], 70, "2026-12-09", path=cfg, http=FakeHttp([tok(), (401, {}, b"{}")]))
+
+
+def test_tarefa_tem_link_limpo_e_descricao_curta():
+    j = Job(source="gmail:linkedin", title="DevOps - Remote Work", company="Acme", location="São Paulo, SP",
+            url="https://www.linkedin.com/comm/jobs/view/4489807031/?trackingId=abc", score=70,
+            reasons=["remoto: aceita Brasil/LATAM/worldwide (+30)", "nível: não informado (+10)",
+                     "stack: descrição curta, não avaliada (+15)"])
+    d = esc.task_rows([j], 70, "2026-12-09", "u1")[0]["data"]
+    assert d["link"] == "https://www.linkedin.com/jobs/view/4489807031/"
+    assert d["desc"].startswith("Nota 70 · ") and "São Paulo, SP" in d["desc"] and "remoto" in d["desc"]
+    assert "não informado" not in d["desc"] and len(d["desc"]) <= 160
+
+
+def _cfg(tmp_path):
+    cfg = tmp_path / "c.json"
+    cfg.write_text(json.dumps({"url": URL, "key": KEY, "refresh_token": "r", "user_id": "u1"}))
+    return cfg
+
+
+def test_vaga_existente_recebe_so_link_e_descricao_sem_mexer_no_feito(tmp_path):
+    rid = esc.task_rows([vaga()], 70, "2026-12-09", "u1")[0]["id"]
+    antigo = {"id": rid, "title": "meu título editado", "done": True, "doneAt": "2026-12-08", "area": "carreira"}
+    existentes = json.dumps([{"id": rid, "data": antigo}]).encode()
+    http = FakeHttp([tok(uid="u1"), (200, {}, existentes), (201, {}, b"")])
+    esc.push([vaga()], 70, "2026-12-09", path=_cfg(tmp_path), http=http)
+    get, post = http.chamadas[1], http.chamadas[2]
+    assert get["method"] == "GET" and "kind=eq.task" in get["url"] and rid in get["url"]
+    assert "merge-duplicates" in post["headers"]["Prefer"]
+    d = post["data"][0]["data"]
+    assert d["title"] == "meu título editado" and d["done"] is True and d["doneAt"] == "2026-12-08"
+    assert d["link"] == "https://www.linkedin.com/jobs/view/123/" and d["desc"]
+
+
+def test_vaga_importada_antes_por_json_e_atualizada_e_nao_duplicada(tmp_path):
+    rid = esc.task_rows([vaga()], 70, "2026-12-09", "u1")[0]["id"]
+    mx = "mx-vaga-" + rid.removeprefix("jr-")
+    existentes = json.dumps([{"id": mx, "data": {"id": mx, "title": "🎯 85 · DevOps", "done": False}}]).encode()
+    http = FakeHttp([tok(uid="u1"), (200, {}, existentes), (201, {}, b"")])
+    esc.push([vaga()], 70, "2026-12-09", path=_cfg(tmp_path), http=http)
+    enviados = http.chamadas[2]["data"]
+    assert [r["id"] for r in enviados] == [mx]
+
+
+def test_vaga_nova_entra_inteira(tmp_path):
+    http = FakeHttp([tok(uid="u1"), (200, {}, b"[]"), (201, {}, b"")])
+    assert esc.push([vaga()], 70, "2026-12-09", path=_cfg(tmp_path), http=http) == 1
+    d = http.chamadas[2]["data"][0]["data"]
+    assert d["done"] is False and d["title"].startswith("🎯 85")
+
+
+def test_vaga_apagada_no_app_nao_volta(tmp_path):
+    rid = esc.task_rows([vaga()], 70, "2026-12-09", "u1")[0]["id"]
+    existentes = json.dumps([{"id": rid, "data": {"id": rid}, "deleted": True}]).encode()
+    http = FakeHttp([tok(uid="u1"), (200, {}, existentes)])
+    assert esc.push([vaga()], 70, "2026-12-09", path=_cfg(tmp_path), http=http) == 0
+    assert len(http.chamadas) == 2  # nada enviado
