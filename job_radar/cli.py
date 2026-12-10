@@ -94,7 +94,8 @@ def _enviar(jobs: list[Job], minimo: int, hoje: str) -> bool:
     except escritorio.EscritorioError as e:
         print(f"Escritório: não enviei direto ({e}); use o JSON.", file=sys.stderr)
         return False
-    print(f"Escritório: {n} vaga(s) enviada(s) direto para Carreira (as que já existiam ficaram como estavam).")
+    print(f"Escritório: {n} vaga(s) enviada(s) direto para Carreira "
+          "(as que já existiam receberam só link e descrição; feito e título intactos).")
     return True
 
 
