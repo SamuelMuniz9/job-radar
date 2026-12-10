@@ -1,12 +1,13 @@
 """Linha de comando. Nenhum comando aplica, publica ou envia nada a site algum."""
 import argparse
+import getpass
 import json
 import os
 import sys
 from datetime import date
 from pathlib import Path
 
-from . import reddit, reddit_rss, timer
+from . import escritorio, reddit, reddit_rss, timer
 from .config import load_config
 from .dedupe import dedupe
 from .export import to_escritorio, to_markdown
@@ -83,7 +84,51 @@ def cmd_coletar(a, cfg) -> int:
     _gravar(saida / "vagas_IA.json", to_escritorio(jobs, minimo, hoje))
     _gravar(saida / f"{hoje}.md", to_markdown(jobs, minimo, hoje))
     print(f"{len(jobs)} vagas [Hiring], {sum(j.score >= minimo for j in jobs)} na fila → {saida}/vagas_IA.json")
+    _enviar(jobs, minimo, hoje)  # direto no app; sem credencial/erro → fica o JSON acima
     return 0
+
+
+def _enviar(jobs: list[Job], minimo: int, hoje: str) -> bool:
+    try:
+        n = escritorio.push(jobs, minimo, hoje, path=escritorio.CONFIG)
+    except escritorio.EscritorioError as e:
+        print(f"Escritório: não enviei direto ({e}); use o JSON.", file=sys.stderr)
+        return False
+    print(f"Escritório: {n} vaga(s) enviada(s) direto para Carreira (as que já existiam ficaram como estavam).")
+    return True
+
+
+def cmd_login(a, cfg) -> int:
+    print("Login no app Escritório (a senha não aparece e não é gravada; fica só um token de sessão).")
+    url = input("URL do projeto Supabase (https://<ref>.supabase.co): ").strip()
+    key = input("Publishable key (sb_publishable_…; NUNCA a secret): ").strip()
+    email = input("E-mail do app: ").strip()
+    senha = getpass.getpass("Senha do app: ")
+    try:
+        r = escritorio.login(url, key, email, senha, path=escritorio.CONFIG)
+    except escritorio.EscritorioError as e:
+        print(f"Falhou: {e}", file=sys.stderr)
+        return 1
+    print(f"Ok: sessão guardada em {escritorio.CONFIG} (chmod 600) para o usuário {r.get('user_id')}.")
+    return 0
+
+
+def cmd_importar_json(a, cfg) -> int:
+    dados = json.loads(Path(a.arquivo).expanduser().read_text(encoding="utf-8"))
+    if "vagas" in dados:
+        jobs = [Job.from_dict(d) for d in dados["vagas"]]
+    else:  # formato do Escritório (tarefas "🎯 nota · cargo · empresa")
+        jobs = []
+        for t in dados.get("tarefas", []):
+            nota, _, resto = t.get("t", "").removeprefix("🎯 ").partition(" · ")
+            cargo, _, empresa = resto.rpartition(" · ")
+            jobs.append(Job(source="json", title=cargo or resto, company=empresa, url=t.get("url", ""),
+                            score=int(nota) if nota.isdigit() else 0))
+    jobs = dedupe(jobs)
+    if "vagas" in dados:  # nota sempre recalculada com as regras atuais
+        jobs = _pontuar(jobs, cfg)
+    hoje = a.hoje or date.today().isoformat()
+    return 0 if _enviar(jobs, cfg["nota"]["minimo"], hoje) else 1
 
 
 def cmd_gmail(a, cfg) -> int:
@@ -141,6 +186,10 @@ def main(argv=None) -> int:
     s.add_argument("--forcar", action="store_true", help="ignora o limite de 1 leitura por dia")
     s = sub.add_parser("instalar-timer", help="grava o timer diário em ~/.config/systemd/user (sem sudo)")
     s.add_argument("--imprimir", action="store_true", help="só mostra as unidades, não grava")
+    sub.add_parser("login", help="login no Escritório pelo terminal (guarda só o refresh token, chmod 600)")
+    s = sub.add_parser("importar-json", help="sobe direto ao Escritório um JSON de vagas (ex.: o do Gmail)")
+    s.add_argument("arquivo")
+    s.add_argument("--hoje")
     s = sub.add_parser("gmail", help="lê alertas exportados pela Central")
     s.add_argument("--entrada", required=True)
     s.add_argument("--out", required=True)
@@ -160,8 +209,9 @@ def main(argv=None) -> int:
     for sp in sub.choices.values():
         sp.add_argument("--config", default=argparse.SUPPRESS)
     a = p.parse_args(argv)
-    cfg = load_config(a.config) if a.cmd in ("reddit", "coletar", "gmail", "juntar") else {}
+    cfg = load_config(a.config) if a.cmd in ("reddit", "coletar", "gmail", "juntar", "importar-json") else {}
     if a.cmd == "instalar-timer":
         return timer.instalar(a.imprimir)
-    return {"reddit": cmd_reddit, "coletar": cmd_coletar, "gmail": cmd_gmail, "juntar": cmd_juntar,
+    return {"reddit": cmd_reddit, "coletar": cmd_coletar, "login": cmd_login,
+            "importar-json": cmd_importar_json, "gmail": cmd_gmail, "juntar": cmd_juntar,
             "checar": cmd_checar, "post-brief": cmd_post_brief}[a.cmd](a, cfg)
