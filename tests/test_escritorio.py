@@ -167,3 +167,14 @@ def test_vaga_apagada_no_app_nao_volta(tmp_path):
     http = FakeHttp([tok(uid="u1"), (200, {}, existentes)])
     assert esc.push([vaga()], 70, "2026-12-09", path=_cfg(tmp_path), http=http) == 0
     assert len(http.chamadas) == 2  # nada enviado
+
+
+def test_mx_apagada_mas_jr_viva_atualiza_a_jr(tmp_path):
+    rid = esc.task_rows([vaga()], 70, "2026-12-09", "u1")[0]["id"]
+    mx = "mx-vaga-" + rid.removeprefix("jr-")
+    existentes = json.dumps([{"id": mx, "data": {"id": mx}, "deleted": True},
+                             {"id": rid, "data": {"id": rid, "done": False, "title": "t"}, "deleted": False}]).encode()
+    http = FakeHttp([tok(uid="u1"), (200, {}, existentes), (201, {}, b"")])
+    assert esc.push([vaga()], 70, "2026-12-09", path=_cfg(tmp_path), http=http) == 1
+    r = http.chamadas[2]["data"][0]
+    assert r["id"] == rid and r["data"]["title"] == "t" and r["data"]["link"]

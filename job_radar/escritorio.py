@@ -129,10 +129,15 @@ def _mesclar_existentes(cfg: dict, access: str, rows: list[dict], http) -> list[
     out = []
     for r in rows:
         mx = "mx-vaga-" + r["id"].removeprefix("jr-")
-        if r["id"] in apagados or mx in apagados:
+        if r["id"] in existe:
+            alvo = r["id"]
+        elif r["id"] in apagados:
             continue  # a pessoa apagou: o robô não ressuscita
-        alvo = r["id"] if r["id"] in existe else mx if mx in existe else None
-        if alvo is None:
+        elif mx in existe:
+            alvo = mx
+        elif mx in apagados:
+            continue
+        else:
             out.append(r)
             continue
         data = dict(existe[alvo]) | {k: r["data"][k] for k in ROBO}
