@@ -17,7 +17,7 @@ from .dedupe import canonical_url
 from .models import Job
 from .reddit import urllib_http
 
-CONFIG = Path("~/.config/job-radar/supabase.json").expanduser()
+CONFIG = Path(os.environ.get("JOB_RADAR_CONFIG") or "~/.config/job-radar/supabase.json").expanduser()
 URL_OK = re.compile(r"^https://[a-z0-9]{8,40}\.supabase\.co$")
 
 

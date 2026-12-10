@@ -12,13 +12,25 @@ def cfg():
     return load_config(RAIZ / "config.toml")
 
 
+class RedeBloqueada(AssertionError):
+    pass
+
+
 @pytest.fixture(autouse=True)
 def _sem_supabase_real(tmp_path, monkeypatch):
-    """Nenhum teste pode usar a credencial real (~/.config/job-radar) nem a rede."""
+    """Nenhum teste lê a credencial real (~/.config/job-radar) nem abre conexão de rede."""
+    import socket
+
     from job_radar import escritorio
-    monkeypatch.setattr(escritorio, "CONFIG", tmp_path / "sem_credencial.json")
+
+    falso = tmp_path / "sem_credencial.json"
+    monkeypatch.setenv("JOB_RADAR_CONFIG", str(falso))
+    monkeypatch.setattr(escritorio, "CONFIG", falso)
 
     def bloqueado(*a, **k):
-        raise AssertionError("teste tentou acessar a rede de verdade")
+        raise RedeBloqueada("teste tentou acessar a rede de verdade")
 
-    monkeypatch.setattr(escritorio, "urllib_http", bloqueado)
+    monkeypatch.setattr(socket.socket, "connect", bloqueado)
+    monkeypatch.setattr(socket.socket, "connect_ex", bloqueado)
+    monkeypatch.setattr(socket, "create_connection", bloqueado)
+    monkeypatch.setattr(socket, "getaddrinfo", bloqueado)
