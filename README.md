@@ -67,6 +67,26 @@ systemctl --user list-timers job-radar.timer          # conferir próximo dispar
 ```
 Rotina completa do assistente: [docs/CENTRAL.md](docs/CENTRAL.md).
 
+## Envio direto ao Escritório
+O `coletar` (e o timer) e o `importar-json` gravam as vagas com nota ≥ mínimo **direto no app pessoal** (Supabase),
+como tarefas da área Carreira: `🎯 <nota> · <cargo> · <empresa>`, prazo hoje, link e motivos na nota.
+Sem credencial ou com erro, nada se perde: o JSON continua sendo gravado e o motivo vai para o log.
+
+```bash
+.venv/bin/python -m job_radar login                          # uma vez, no terminal: URL, publishable key, e-mail, senha
+.venv/bin/python -m job_radar coletar --forcar               # testa: coleta e envia
+.venv/bin/python -m job_radar importar-json vagas_gmail.json # sobe um JSON pronto (ex.: alertas do Gmail)
+```
+
+- **Sem chave secreta:** só a *publishable key* + login do próprio usuário; `service_role`/`sb_secret_` são recusadas.
+  A RLS do banco (`auth.uid() = user_id`) limita tudo à própria conta.
+- **Nada sobrescreve:** insert com `resolution=ignore-duplicates` e id estável (`jr-<hash da vaga>`).
+  Vaga que você concluiu ou editou no app fica como está.
+- **Risco:** o *refresh token* fica no PC, em `~/.config/job-radar/supabase.json` (chmod 600). A senha e o
+  access token nunca são gravados. Quem copiar esse arquivo consegue agir como você no app até o token ser revogado.
+- **Como revogar:** Supabase → Authentication → Users → seu usuário → **Sign out all sessions**
+  (ou trocar a senha). Depois apague o arquivo e rode `login` de novo.
+
 ## Decisões (e o que isso mostra de DevOps)
 - **Agendamento sem root**: `systemd --user` timer com `Persistent=true` e `RandomizedDelaySec`; unidades geradas e
   validadas por teste (`systemd-analyze verify`).
