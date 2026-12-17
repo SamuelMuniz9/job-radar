@@ -110,6 +110,9 @@ def main_vaga_do_dia(entradas: list[str], cv: str, saida: str, hoje: str, minimo
         jobs += [Job.from_dict(d) for d in dados["vagas"]]
     out = Path(saida).expanduser()
     out.mkdir(parents=True, exist_ok=True)
+    if (out / f"{hoje}_vaga-do-dia.md").exists():  # 1 por dia: rodar de novo não troca a vaga
+        print(f"vaga do dia de {hoje} já preparada; nada a fazer")
+        return 0
     reg = out / REGISTRO
     oferecidas = set(json.loads(reg.read_text())) if reg.exists() else set()
     job = escolher(jobs, oferecidas, minimo)

@@ -127,3 +127,16 @@ def test_cli_sem_configuracao_pula_sem_erro(monkeypatch, capsys):
     monkeypatch.delenv("JOB_RADAR_KITS", raising=False)
     assert cli.main(["vaga-do-dia"]) == 0
     assert "JOB_RADAR_CV" in capsys.readouterr().err
+
+
+def test_uma_vaga_por_dia_mesmo_rodando_de_novo(tmp_path):
+    entrada = tmp_path / "vagas.json"
+    vagas = [_j("https://x.com/a", 90).to_dict(), _j("https://x.com/b", 80).to_dict()]
+    entrada.write_text(json.dumps({"vagas": vagas}))
+    cv = tmp_path / "cv.md"
+    cv.write_text(CV)
+    saida = tmp_path / "k"
+    for _ in range(3):
+        assert main_vaga_do_dia([str(entrada)], cv=str(cv), saida=str(saida), hoje="2026-12-17", minimo=70) == 0
+    assert "https://x.com/a" in (saida / "2026-12-17_vaga-do-dia.md").read_text()
+    assert json.loads((saida / "oferecidas.json").read_text()) == ["https://x.com/a"]
