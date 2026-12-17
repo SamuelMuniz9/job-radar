@@ -5,6 +5,7 @@ A carta só afirma o que está no CV; o que está em "aprendendo" aparece como a
 """
 import json
 import re
+import sys
 from pathlib import Path
 
 from .dedupe import canonical_url
@@ -100,8 +101,13 @@ def main_vaga_do_dia(entradas: list[str], cv: str, saida: str, hoje: str, minimo
     jobs: list[Job] = []
     for arq in entradas:
         p = Path(arq).expanduser()
-        if p.exists():
-            jobs += [Job.from_dict(d) for d in json.loads(p.read_text())["vagas"]]
+        if not p.exists():
+            continue
+        dados = json.loads(p.read_text())
+        if "vagas" not in dados:  # ex.: vagas_IA.json (tarefas do Escritório) — não tem texto nem nota detalhada
+            print(f"aviso: {p} sem lista de vagas (use vagas_*.json); ignorado", file=sys.stderr)
+            continue
+        jobs += [Job.from_dict(d) for d in dados["vagas"]]
     out = Path(saida).expanduser()
     out.mkdir(parents=True, exist_ok=True)
     reg = out / REGISTRO

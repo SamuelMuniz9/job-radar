@@ -92,3 +92,16 @@ def test_cli_subcomando(tmp_path):
     cv.write_text(CV)
     rc = main(["vaga-do-dia", str(entrada), "--cv", str(cv), "--saida", str(tmp_path / "k"), "--hoje", "2026-12-16"])
     assert rc == 0 and (tmp_path / "k" / "2026-12-16_vaga-do-dia.md").exists()
+
+
+def test_arquivo_no_formato_do_escritorio_e_ignorado_com_aviso(tmp_path, capsys):
+    tarefas = tmp_path / "vagas_IA.json"
+    tarefas.write_text(json.dumps({"tarefas": [{"id": "vaga-1", "t": "🎯 90 · X"}]}))
+    vagas = tmp_path / "vagas.json"
+    vagas.write_text(json.dumps({"vagas": [_j("https://x.com/a", 90).to_dict()]}))
+    cv = tmp_path / "cv.md"
+    cv.write_text(CV)
+    rc = main_vaga_do_dia([str(tarefas), str(vagas)], cv=str(cv), saida=str(tmp_path / "k"), hoje="2026-12-17",
+                          minimo=70)
+    assert rc == 0 and (tmp_path / "k" / "2026-12-17_vaga-do-dia.md").exists()
+    assert "sem lista de vagas" in capsys.readouterr().err
