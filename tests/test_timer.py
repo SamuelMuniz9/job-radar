@@ -11,7 +11,7 @@ def test_units_tem_horario_persistent_e_caminhos_reais():
     assert "WantedBy=timers.target" in timer
     assert "Type=oneshot" in service
     assert "WorkingDirectory=/x/job-radar" in service
-    assert "ExecStart=/x/job-radar/.venv/bin/python -m job_radar coletar --fonte reddit-rss" in service
+    assert "ExecStart=-/x/job-radar/.venv/bin/python -m job_radar coletar --fonte reddit-rss" in service
     assert "sudo" not in service + timer
     assert "User=" not in service  # é unidade de usuário (systemctl --user)
 
@@ -29,3 +29,11 @@ def test_imprimir_nao_escreve_nada(tmp_path, monkeypatch, capsys):
     assert cli.main(["instalar-timer", "--imprimir"]) == 0
     assert not (tmp_path / ".config").exists()
     assert "[Timer]" in capsys.readouterr().out
+
+
+def test_timer_roda_vaga_do_dia_depois_da_coleta_mesmo_se_coleta_falhar():
+    service, _ = render_units(repo=Path("/x/job-radar"), python=Path("/x/job-radar/.venv/bin/python"))
+    linhas = [ln for ln in service.splitlines() if ln.startswith("ExecStart=")]
+    assert linhas[0].startswith("ExecStart=-/x/job-radar/.venv/bin/python -m job_radar coletar")  # '-' = falha não para
+    assert linhas[1] == "ExecStart=/x/job-radar/.venv/bin/python -m job_radar vaga-do-dia"
+    assert "EnvironmentFile=-%h/.config/job-radar/env" in service  # caminhos pessoais fora do repo

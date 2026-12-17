@@ -2,7 +2,7 @@
 import sys
 from pathlib import Path
 
-DESCRICAO = "job-radar: lê o RSS do Reddit 1x/dia e prepara a fila de vagas"
+DESCRICAO = "job-radar: coleta 1x/dia e prepara a vaga do dia (nunca envia)"
 
 
 def render_units(repo: Path, python: Path, hora: str = "07:00:00") -> tuple[str, str]:
@@ -14,7 +14,11 @@ After=network-online.target
 [Service]
 Type=oneshot
 WorkingDirectory={repo}
-ExecStart={python} -m job_radar coletar --fonte reddit-rss
+# caminhos pessoais (CV, pasta de kits, termos) ficam fora do repo:
+EnvironmentFile=-%h/.config/job-radar/env
+# '-' = se o Reddit bloquear, segue para a vaga do dia com o que já houver
+ExecStart=-{python} -m job_radar coletar --fonte reddit-rss
+ExecStart={python} -m job_radar vaga-do-dia
 Nice=10
 """
     timer = f"""[Unit]

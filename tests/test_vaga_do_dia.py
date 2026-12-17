@@ -105,3 +105,25 @@ def test_arquivo_no_formato_do_escritorio_e_ignorado_com_aviso(tmp_path, capsys)
                           minimo=70)
     assert rc == 0 and (tmp_path / "k" / "2026-12-17_vaga-do-dia.md").exists()
     assert "sem lista de vagas" in capsys.readouterr().err
+
+
+def test_cli_usa_caminhos_do_ambiente_e_dados_padrao(tmp_path, monkeypatch):
+    from job_radar import cli
+    dados = tmp_path / "dados"
+    dados.mkdir()
+    (dados / "vagas_gmail.json").write_text(json.dumps({"vagas": [_j("https://x.com/a", 90).to_dict()]}))
+    cv = tmp_path / "cv.md"
+    cv.write_text(CV)
+    monkeypatch.setenv("JOB_RADAR_DADOS", str(dados))
+    monkeypatch.setenv("JOB_RADAR_CV", str(cv))
+    monkeypatch.setenv("JOB_RADAR_KITS", str(tmp_path / "kits"))
+    assert cli.main(["vaga-do-dia", "--hoje", "2026-12-17"]) == 0
+    assert (tmp_path / "kits" / "2026-12-17_vaga-do-dia.md").exists()
+
+
+def test_cli_sem_configuracao_pula_sem_erro(monkeypatch, capsys):
+    from job_radar import cli
+    monkeypatch.delenv("JOB_RADAR_CV", raising=False)
+    monkeypatch.delenv("JOB_RADAR_KITS", raising=False)
+    assert cli.main(["vaga-do-dia"]) == 0
+    assert "JOB_RADAR_CV" in capsys.readouterr().err

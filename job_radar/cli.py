@@ -200,9 +200,9 @@ def main(argv=None) -> int:
     s.add_argument("--md")
     s.add_argument("--hoje")
     s = sub.add_parser("vaga-do-dia", help="escolhe 1 vaga e prepara o kit (você revisa e envia)")
-    s.add_argument("entradas", nargs="+")
-    s.add_argument("--cv", required=True, help="CV mestre em .md (fica no cofre/PC, nunca no repo)")
-    s.add_argument("--saida", required=True, help="pasta do cofre para o kit (ex.: Carreira/Candidaturas)")
+    s.add_argument("entradas", nargs="*", help="vagas_*.json (padrão: todos em JOB_RADAR_DADOS)")
+    s.add_argument("--cv", default=os.environ.get("JOB_RADAR_CV"), help="CV mestre .md (ou JOB_RADAR_CV)")
+    s.add_argument("--saida", default=os.environ.get("JOB_RADAR_KITS"), help="pasta do kit (ou JOB_RADAR_KITS)")
     s.add_argument("--termos")
     s.add_argument("--hoje")
     s = sub.add_parser("checar", help="trava de privacidade/limites de um rascunho")
@@ -219,6 +219,13 @@ def main(argv=None) -> int:
     cfg = load_config(a.config) if a.cmd in ("reddit", "coletar", "gmail", "juntar", "importar-json") else {}
     if a.cmd == "vaga-do-dia":
         from .vaga_do_dia import main_vaga_do_dia
+        if not (a.cv and a.saida):
+            print("vaga-do-dia: defina JOB_RADAR_CV e JOB_RADAR_KITS (em ~/.config/job-radar/env) ou --cv/--saida;"
+                  " pulando.", file=sys.stderr)
+            return 0
+        if not a.entradas:
+            dados = Path(os.environ.get("JOB_RADAR_DADOS") or SAIDA_PADRAO).expanduser()
+            a.entradas = sorted(str(p) for p in dados.glob("vagas_*.json"))
         return main_vaga_do_dia(a.entradas, a.cv, a.saida, a.hoje or date.today().isoformat(),
                                 load_config(a.config)["nota"]["minimo"],
                                 a.termos or os.environ.get("JOB_RADAR_TERMOS"))
