@@ -199,6 +199,12 @@ def main(argv=None) -> int:
     s.add_argument("--escritorio")
     s.add_argument("--md")
     s.add_argument("--hoje")
+    s = sub.add_parser("vaga-do-dia", help="escolhe 1 vaga e prepara o kit (você revisa e envia)")
+    s.add_argument("entradas", nargs="+")
+    s.add_argument("--cv", required=True, help="CV mestre em .md (fica no cofre/PC, nunca no repo)")
+    s.add_argument("--saida", required=True, help="pasta do cofre para o kit (ex.: Carreira/Candidaturas)")
+    s.add_argument("--termos")
+    s.add_argument("--hoje")
     s = sub.add_parser("checar", help="trava de privacidade/limites de um rascunho")
     s.add_argument("arquivo")
     s.add_argument("--termos")
@@ -211,6 +217,11 @@ def main(argv=None) -> int:
         sp.add_argument("--config", default=argparse.SUPPRESS)
     a = p.parse_args(argv)
     cfg = load_config(a.config) if a.cmd in ("reddit", "coletar", "gmail", "juntar", "importar-json") else {}
+    if a.cmd == "vaga-do-dia":
+        from .vaga_do_dia import main_vaga_do_dia
+        return main_vaga_do_dia(a.entradas, a.cv, a.saida, a.hoje or date.today().isoformat(),
+                                load_config(a.config)["nota"]["minimo"],
+                                a.termos or os.environ.get("JOB_RADAR_TERMOS"))
     if a.cmd == "instalar-timer":
         return timer.instalar(a.imprimir)
     return {"reddit": cmd_reddit, "coletar": cmd_coletar, "login": cmd_login,
