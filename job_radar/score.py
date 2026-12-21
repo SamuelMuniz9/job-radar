@@ -19,8 +19,6 @@ MUNDO = (r"\b(worldwide|anywhere|global|latam|latin america|south america|americ
          r"|minas gerais|rio de janeiro|paraná|santa catarina|rio grande do sul)\b")
 SO_REGIAO = (r"\b(us|usa|u\.s\.|united states|eu|europe|uk|canada)[ -]?(only|based|residents?)\b"
              r"|\bmust (be|reside) in the (us|eu|uk)\b|\bonly (us|eu|uk)\b")
-FORA_LATAM = (r"\b(us|usa|u\.s\.|united states|europe|eu|uk|united kingdom|emea|apac|asia|canada|toronto|"
-              r"germany|india|australia|new york|london|berlin)\b")
 JUNIOR = r"\b(junior|jr\.?|j[uú]nior|entry[- ]level|associate|graduate|trainee|0-2 years|1-2 years)\b"
 SENIOR = r"\b(senior|sr\.?|s[eê]nior|lead|staff|principal|head of|[5-9]\+? years|1\d\+? years)\b"
 CONTRATO = r"\b(contractor|contract|pj|b2b|freelance|freelancer|independent contractor)\b"
