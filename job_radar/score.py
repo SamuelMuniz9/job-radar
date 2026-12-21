@@ -19,6 +19,8 @@ MUNDO = (r"\b(worldwide|anywhere|global|latam|latin america|south america|americ
          r"|minas gerais|rio de janeiro|paraná|santa catarina|rio grande do sul)\b")
 SO_REGIAO = (r"\b(us|usa|u\.s\.|united states|eu|europe|uk|canada)[ -]?(only|based|residents?)\b"
              r"|\bmust (be|reside) in the (us|eu|uk)\b|\bonly (us|eu|uk)\b")
+FORA_LATAM = (r"\b(us|usa|u\.s\.|united states|europe|eu|uk|united kingdom|emea|apac|asia|canada|toronto|"
+              r"germany|india|australia|new york|london|berlin)\b")
 JUNIOR = r"\b(junior|jr\.?|j[uú]nior|entry[- ]level|associate|graduate|trainee|0-2 years|1-2 years)\b"
 SENIOR = r"\b(senior|sr\.?|s[eê]nior|lead|staff|principal|head of|[5-9]\+? years|1\d\+? years)\b"
 CONTRATO = r"\b(contractor|contract|pj|b2b|freelance|freelancer|independent contractor)\b"
@@ -44,16 +46,24 @@ def score(job: Job, cfg: dict) -> tuple[int, list[str]]:
     total = 0
     so_regiao = False
 
-    # remoto
+    # remoto — o campo "local" manda; o texto todo só vale quando não há local
     p = pesos["remoto"]
-    if re.search(NAO_REMOTO, t) and not re.search(REMOTO, t):
+    loc = _norm(job.location)
+    if loc:
+        mundo = re.search(MUNDO, loc) and not re.search(r"\bglobal\b", loc) or "worldwide" in loc or "anywhere" in loc
+        restrito = not mundo and (re.search(SO_REGIAO, loc) or re.search(FORA_LATAM, loc))
+    else:
+        mundo = re.search(MUNDO, t)
+        restrito = re.search(SO_REGIAO, t) and not mundo
+    remoto = re.search(REMOTO, t)
+    if re.search(NAO_REMOTO, t) and not remoto:
         pts, m = 0, "remoto: não (presencial/híbrido)"
-    elif re.search(REMOTO, t) and re.search(SO_REGIAO, t) and not re.search(MUNDO, t):
+    elif remoto and restrito:
         pts, m = round(p / 6), "remoto: só EUA/UE/UK, sem worldwide"
         so_regiao = True
-    elif re.search(REMOTO, t) and re.search(MUNDO, t):
+    elif remoto and mundo:
         pts, m = p, "remoto: aceita Brasil/LATAM/worldwide"
-    elif re.search(REMOTO, t):
+    elif remoto:
         pts, m = round(p * 2 / 3), "remoto: sem região informada"
     elif re.search(r"\b(latam|latin america|americas)\b", t):
         pts, m = round(p / 3), "remoto: não informado, vaga LATAM/Brasil"
@@ -64,9 +74,10 @@ def score(job: Job, cfg: dict) -> tuple[int, list[str]]:
 
     # nível
     p = pesos["nivel"]
-    if re.search(SENIOR, t) and not re.search(JUNIOR, t):
+    titulo = _norm(job.title)
+    if re.search(SENIOR, titulo) or (re.search(SENIOR, t) and not re.search(JUNIOR, t)):
         pts, m = 0, "nível: sênior/lead"
-    elif re.search(JUNIOR, t):
+    elif re.search(JUNIOR, titulo) or re.search(JUNIOR, t):
         pts, m = p, "nível: júnior/entry"
     else:
         pts, m = p // 2, "nível: não informado"

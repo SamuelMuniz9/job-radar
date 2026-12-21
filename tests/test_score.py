@@ -109,3 +109,32 @@ def test_whatsapp_ou_telegram_como_empresa_nao_e_golpe():
     assert not is_scam("Backend Engineer Telegram Dubai")
     assert is_scam("Envie seu currículo pelo WhatsApp (11) 9xxxx")
     assert is_scam("apply via telegram")
+
+
+def api(title, location, text):
+    return Job(source="remoteok", title=title, company="X", location=location, url="https://x.com/1",
+               text="remote devops " + text + " " + "x" * 300)
+
+
+def test_local_us_only_manda_mesmo_com_global_na_descricao(cfg):
+    j = api("Core Systems Automation Engineer", "US Only",
+            "We are a global company. Automation, Linux, AWS, Python, Bash, CI/CD, junior friendly team")
+    assert score(j, cfg)[0] <= cfg["nota"]["teto_so_regiao"]
+
+
+def test_local_europa_ou_cidade_fora_da_latam_e_restrito(cfg):
+    for loc in ("Europe", "Toronto", "UK", "EMEA", "Asia"):
+        j = api("DevOps Engineer", loc, "global team, AWS, Docker, Linux, Terraform, Kubernetes, contractor")
+        assert score(j, cfg)[0] < cfg["nota"]["minimo"], loc
+
+
+def test_local_worldwide_ou_latam_continua_ok(cfg):
+    for loc in ("Worldwide", "Latin America (LATAM)", "Americas, LATAM, Canada, USA timezones", "Brazil"):
+        j = api("Junior DevOps Engineer", loc, "AWS, Docker, Linux, Terraform, contractor")
+        assert score(j, cfg)[0] >= cfg["nota"]["minimo"], loc
+
+
+def test_titulo_senior_manda_no_nivel(cfg):
+    j = api("Senior SRE, Site Experience", "Worldwide", "you will mentor junior engineers. AWS Linux Kubernetes")
+    _, motivos = score(j, cfg)
+    assert any(m.startswith("nível: sênior") for m in motivos)
