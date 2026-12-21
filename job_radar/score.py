@@ -51,7 +51,9 @@ def score(job: Job, cfg: dict) -> tuple[int, list[str]]:
     loc = _norm(job.location)
     if loc:
         mundo = re.search(MUNDO, loc) and not re.search(r"\bglobal\b", loc) or "worldwide" in loc or "anywhere" in loc
-        restrito = not mundo and (re.search(SO_REGIAO, loc) or re.search(FORA_LATAM, loc))
+        neutro = re.fullmatch(r"\s*(100% )?(remote|remoto|anywhere)\s*", loc)
+        # local com cidade/país/região que não é Brasil/LATAM/worldwide = restrito
+        restrito = not mundo and not neutro
     else:
         mundo = re.search(MUNDO, t)
         restrito = re.search(SO_REGIAO, t) and not mundo

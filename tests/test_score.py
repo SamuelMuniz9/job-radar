@@ -138,3 +138,9 @@ def test_titulo_senior_manda_no_nivel(cfg):
     j = api("Senior SRE, Site Experience", "Worldwide", "you will mentor junior engineers. AWS Linux Kubernetes")
     _, motivos = score(j, cfg)
     assert any(m.startswith("nível: sênior") for m in motivos)
+
+
+def test_cidade_qualquer_fora_da_latam_e_restrita_e_so_remote_e_neutro(cfg):
+    assert score(api("DevOps Engineer", "Boston", "AWS Docker Linux Terraform contractor"), cfg)[0] < 50
+    _, motivos = score(api("DevOps Engineer", "Remote", "AWS Docker Linux"), cfg)
+    assert any("sem região informada" in m for m in motivos)
