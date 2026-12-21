@@ -16,8 +16,8 @@ Type=oneshot
 WorkingDirectory={repo}
 # caminhos pessoais (CV, pasta de kits, termos) ficam fora do repo:
 EnvironmentFile=-%h/.config/job-radar/env
-# '-' = se o Reddit bloquear, segue para a vaga do dia com o que já houver
-ExecStart=-{python} -m job_radar coletar --fonte reddit-rss
+# '-' = se a coleta falhar, segue para a vaga do dia com o que já houver
+ExecStart=-{python} -m job_radar coletar --fonte todas
 ExecStart={python} -m job_radar vaga-do-dia
 Nice=10
 """

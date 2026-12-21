@@ -26,7 +26,17 @@ palavras = ["devops", "sre", "site reliability", "cloud", "infra", "infrastructu
             "desenvolvedor", "engenheiro de software", "network", "redes", "noc", "suporte técnico", "it support",
             "observability", "release", "build", "ci/cd"]
 
+[fontes]
+# APIs públicas, só leitura, sem login. Lista vazia = fonte desligada.
+remotive = ["devops"]
+remoteok = ["devops"]
+lever = ["bluelightconsulting"]   # job boards públicos de empresas que contratam remoto na LATAM
+greenhouse = []
+pausa_segundos = 3
+avisar_apos_dias = 3              # sem vaga nova há mais que isso → aviso no Escritório
+
 [reddit]
+# DESLIGADO desde 21/12/2026: r/devopsjobs devolve 404 ao RSS público. Só roda com --fonte reddit-rss.
 subreddits = ["devopsjobs"]
 limite = 50          # posts por chamada (só API, opcional)
 pausa_segundos = 5   # entre subreddits (RSS e API)

@@ -7,13 +7,14 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from . import escritorio, reddit, reddit_rss, timer
+from . import escritorio, fontes, reddit, reddit_rss, timer
 from .config import load_config
 from .dedupe import dedupe
 from .export import to_escritorio, to_markdown
 from .forbidden import load_terms
 from .gmail_alerts import parse_alerts
 from .models import Job
+from .novidades import dias_sem_novidade, registrar
 from .posts import post_brief, validate_post
 from .score import score
 
@@ -67,25 +68,48 @@ def cmd_coletar(a, cfg) -> int:
         print(f"--saida precisa ficar fora do repo (dados não vão para o GitHub): {saida}", file=sys.stderr)
         return 2
     hoje = a.hoje or date.today().isoformat()
-    estado = saida / "ultima_leitura_reddit.txt"
+    estado = saida / ("ultima_leitura_reddit.txt" if a.fonte == "reddit-rss" else "ultima_leitura_fontes.txt")
     if not a.forcar and not reddit_rss.pode_ler_hoje(estado, hoje):
         print(f"Reddit já foi lido hoje ({hoje}); próxima leitura amanhã.")
         return 0
     reddit_rss.marcar_leitura(estado, hoje)  # a tentativa conta: com 429 não insiste no mesmo dia
-    try:
-        jobs = reddit_rss.fetch(cfg["reddit"]["subreddits"], pause=cfg["reddit"]["pausa_segundos"],
-                                http=reddit_rss.urllib_http, sleep=reddit_rss.time.sleep)
-    except reddit_rss.RssError as e:
-        print(f"Reddit RSS: {e}", file=sys.stderr)
-        return 3
+    if a.fonte == "todas":
+        jobs, erros = fontes.coletar(cfg, http=fontes.urllib_http, sleep=fontes.time.sleep)
+        for e in erros:
+            print(f"fonte com erro (segue com as outras): {e}", file=sys.stderr)
+        arquivo = "vagas_fontes.json"
+    else:
+        try:
+            jobs = reddit_rss.fetch(cfg["reddit"]["subreddits"], pause=cfg["reddit"]["pausa_segundos"],
+                                    http=reddit_rss.urllib_http, sleep=reddit_rss.time.sleep)
+        except reddit_rss.RssError as e:
+            print(f"Reddit RSS: {e}", file=sys.stderr)
+            return 3
+        arquivo = "vagas_reddit.json"
     jobs = _pontuar(dedupe(jobs), cfg)
     minimo = cfg["nota"]["minimo"]
-    _gravar(saida / "vagas_reddit.json", _vagas_json(jobs))
+    novas = registrar(jobs, saida / "vistas.json", hoje)
+    print(f"{novas} vaga(s) nova(s) hoje")
+    _avisar_se_parado(saida, hoje, cfg)
+    _gravar(saida / arquivo, _vagas_json(jobs))
     _gravar(saida / "vagas_IA.json", to_escritorio(jobs, minimo, hoje))
     _gravar(saida / f"{hoje}.md", to_markdown(jobs, minimo, hoje))
     print(f"{len(jobs)} vagas [Hiring], {sum(j.score >= minimo for j in jobs)} na fila → {saida}/vagas_IA.json")
     _enviar(jobs, minimo, hoje)  # direto no app; sem credencial/erro → fica o JSON acima
     return 0
+
+
+def _avisar_se_parado(saida: Path, hoje: str, cfg: dict) -> None:
+    limite = cfg.get("fontes", {}).get("avisar_apos_dias", 3)
+    dias = dias_sem_novidade(saida / "vistas.json", hoje)
+    if dias is None or dias <= limite:
+        return
+    titulo = f"⚠️ job-radar: {dias} dias sem vaga nova — confira fontes e alerta do LinkedIn"
+    print(titulo, file=sys.stderr)
+    try:
+        escritorio.push_aviso(titulo, hoje, path=escritorio.CONFIG)
+    except escritorio.EscritorioError as e:
+        print(f"aviso não foi ao Escritório ({e})", file=sys.stderr)
 
 
 def _enviar(jobs: list[Job], minimo: int, hoje: str) -> bool:
@@ -181,7 +205,8 @@ def main(argv=None) -> int:
     s = sub.add_parser("reddit", help="lê r/devopsjobs [Hiring] (GitHub Actions)")
     s.add_argument("--out", required=True)
     s = sub.add_parser("coletar", help="lê o RSS público do Reddit no PC (1x/dia) e grava fora do repo")
-    s.add_argument("--fonte", choices=["reddit-rss"], default="reddit-rss")
+    s.add_argument("--fonte", choices=["todas", "reddit-rss"], default="todas",
+                   help="todas = APIs públicas (Remotive, Remote OK, Lever, Greenhouse); reddit-rss = legado")
     s.add_argument("--saida", default=SAIDA_PADRAO)
     s.add_argument("--hoje")
     s.add_argument("--forcar", action="store_true", help="ignora o limite de 1 leitura por dia")

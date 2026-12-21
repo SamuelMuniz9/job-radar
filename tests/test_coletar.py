@@ -52,3 +52,20 @@ def test_429_conta_como_leitura_do_dia_e_nao_grava_nada(monkeypatch, tmp_path, c
 def test_saida_dentro_do_repo_e_recusada(tmp_path, capsys):
     assert cli.main(["coletar", "--fonte", "reddit-rss", "--saida", str(RAIZ / "out"), *CFG]) == 2
     assert "fora do repo" in capsys.readouterr().err
+
+
+def test_coletar_todas_usa_fontes_publicas_e_avisa_sem_novidade(monkeypatch, tmp_path, capsys):
+    from job_radar import fontes
+    from job_radar.models import Job
+    vaga = Job(source="remotive", title="Junior DevOps Engineer", company="Acme", location="Latin America",
+               url="https://remotive.com/remote-jobs/devops/1", text="remote contract AWS Docker Linux Terraform")
+    monkeypatch.setattr(fontes, "coletar", lambda cfg, **k: ([vaga], ["remoteok:devops: HTTP 429"]))
+    args = ["coletar", "--fonte", "todas", "--saida", str(tmp_path), *CFG]
+    assert cli.main(args + ["--hoje", "2026-12-17"]) == 0
+    vagas = json.loads((tmp_path / "vagas_fontes.json").read_text())["vagas"]
+    assert vagas[0]["source"] == "remotive" and vagas[0]["score"] >= 70
+    assert "429" in capsys.readouterr().err
+    avisos = []
+    monkeypatch.setattr(cli.escritorio, "push_aviso", lambda titulo, hoje, **k: avisos.append(titulo))
+    assert cli.main(args + ["--hoje", "2026-12-21"]) == 0  # mesma vaga, nada novo há 4 dias
+    assert avisos and "4 dias" in avisos[0]

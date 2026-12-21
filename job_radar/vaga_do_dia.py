@@ -29,7 +29,7 @@ REGISTRO = "oferecidas.json"
 def escolher(jobs: list[Job], oferecidas: set[str], minimo: int) -> Job | None:
     vistos = {canonical_url(u) for u in oferecidas}
     candidatas = [j for j in jobs if (j.score or 0) >= minimo and canonical_url(j.url) not in vistos]
-    return max(candidatas, key=lambda j: j.score or 0, default=None)
+    return max(candidatas, key=lambda j: (j.score or 0, j.posted_at or ""), default=None)
 
 
 def cv_skills(cv: str) -> tuple[set[str], set[str]]:

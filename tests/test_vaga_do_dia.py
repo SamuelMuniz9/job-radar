@@ -140,3 +140,9 @@ def test_uma_vaga_por_dia_mesmo_rodando_de_novo(tmp_path):
         assert main_vaga_do_dia([str(entrada)], cv=str(cv), saida=str(saida), hoje="2026-12-17", minimo=70) == 0
     assert "https://x.com/a" in (saida / "2026-12-17_vaga-do-dia.md").read_text()
     assert json.loads((saida / "oferecidas.json").read_text()) == ["https://x.com/a"]
+
+
+def test_empate_na_nota_prefere_a_mais_recente():
+    velha = Job(source="t", title="A", url="https://x.com/velha", score=80, posted_at="2026-12-07")
+    nova = Job(source="t", title="B", url="https://x.com/nova", score=80, posted_at="2026-12-20")
+    assert escolher([velha, nova], set(), 70) is nova

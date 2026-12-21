@@ -30,7 +30,7 @@ def test_coletar_envia_direto_quando_ha_credencial(monkeypatch, tmp_path):
     monkeypatch.setattr(reddit_rss.time, "sleep", lambda s: None)
     enviados = []
     monkeypatch.setattr(escritorio, "push", lambda jobs, minimo, today, **k: enviados.append(len(jobs)) or 1)
-    assert cli.main(["coletar", "--saida", str(tmp_path), "--hoje", "2026-12-09", *CFG]) == 0
+    assert cli.main(["coletar", "--fonte", "reddit-rss", "--saida", str(tmp_path), "--hoje", "2026-12-09", *CFG]) == 0
     assert enviados == [1]
     assert (tmp_path / "vagas_IA.json").exists()  # JSON continua como cópia/plano B
 
@@ -43,7 +43,7 @@ def test_coletar_sem_credencial_cai_no_json_e_loga(monkeypatch, tmp_path, capsys
         raise escritorio.EscritorioError("sem credencial: rode `python -m job_radar login`")
 
     monkeypatch.setattr(escritorio, "push", falha)
-    assert cli.main(["coletar", "--saida", str(tmp_path), "--hoje", "2026-12-09", *CFG]) == 0
+    assert cli.main(["coletar", "--fonte", "reddit-rss", "--saida", str(tmp_path), "--hoje", "2026-12-09", *CFG]) == 0
     assert "sem credencial" in capsys.readouterr().err
     assert (tmp_path / "vagas_IA.json").exists()
 

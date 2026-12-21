@@ -168,3 +168,25 @@ def push(jobs: list[Job], minimo: int, today: str, path=CONFIG, http=urllib_http
     if status not in (200, 201, 204):
         raise EscritorioError(f"envio recusado: HTTP {status} {raw[:200]!r}")
     return len(rows)
+
+
+def push_aviso(titulo: str, today: str, path=CONFIG, http=urllib_http) -> None:
+    """Tarefa de aviso (ex.: fonte sem vaga nova) na área Carreira; 1 por dia (id fixo do dia)."""
+    path = Path(path)
+    if not path.exists():
+        raise EscritorioError("sem credencial: rode `python -m job_radar login`")
+    cfg = json.loads(path.read_text())
+    d = _token(cfg["url"], cfg["key"], "refresh_token", {"refresh_token": cfg["refresh_token"]}, http)
+    cfg["refresh_token"] = d["refresh_token"]
+    cfg["user_id"] = d.get("user", {}).get("id") or cfg.get("user_id")
+    _salvar(path, cfg)
+    tid = f"jr-aviso-{today}"
+    data = {"id": tid, "title": titulo, "due": today, "area": "carreira", "done": False, "doneAt": None,
+            "top3Date": None, "createdAt": today,
+            "desc": "Confira as fontes do job-radar e o alerta do LinkedIn (passo a passo no cofre)."}
+    row = {"user_id": cfg["user_id"], "kind": "task", "id": tid, "data": data, "deleted": False}
+    h = _headers(cfg["key"], d["access_token"]) | {"Prefer": "resolution=ignore-duplicates,return=minimal"}
+    url = f"{cfg['url']}/rest/v1/items?on_conflict=user_id,kind,id"
+    status, _, raw = http("POST", url, h, json.dumps([row]).encode())
+    if status not in (200, 201, 204):
+        raise EscritorioError(f"aviso recusado: HTTP {status}")
