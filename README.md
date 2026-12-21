@@ -5,6 +5,13 @@ O robô **busca, dá nota e prepara**. Quem decide, aplica e publica é a pessoa
 
 [![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
 
+## Fontes (21/12/2026)
+Todas por **API pública**, só leitura, sem login, 1 leitura por dia, com User-Agent identificado:
+[Remotive](https://remotive.com) (categoria devops) · [Remote OK](https://remoteok.com) (tag devops; vagas linkam
+de volta ao Remote OK, como pedem os termos deles) · job boards públicos no **Lever** e no **Greenhouse** (lista em
+`config.toml`) · alertas que já chegam no Gmail. **Reddit desligado** (o RSS de r/devopsjobs dá 404). Gupy fica de fora:
+não tem API pública oficial para candidatos. Sem vaga nova por mais de 3 dias → aviso no Escritório.
+
 ## O que faz
 | Etapa | Onde roda | Saída |
 |---|---|---|
