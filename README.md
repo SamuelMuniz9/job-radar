@@ -16,7 +16,7 @@ não tem API pública oficial para candidatos. Sem vaga nova por mais de 3 dias 
 | Etapa | Onde roda | Saída |
 |---|---|---|
 | Lê r/devopsjobs **[Hiring]** pelo **RSS público** (sem app, sem login) | PC, `systemd --user` timer 07:00, 1×/dia | `~/.local/share/job-radar/` |
-| Lê alertas de vaga que **já chegaram no Gmail** (LinkedIn, Indeed…) | PC, assistente com conector só leitura | `vagas_gmail.json` |
+| Lê alertas de vaga que **já chegaram no Gmail** (LinkedIn, Indeed, Catho…) | PC, assistente com conector só leitura | `vagas_gmail.json` |
 | Junta, tira repetidas, barra golpe, dá **nota 0–100** com motivos | PC | `vagas_IA.json` (app pessoal importa) + nota `.md` |
 | Junta os estudos da semana num **rascunho de post** e checa privacidade | PC | `.md` para aprovar |
 | **CI**: lint + testes + gitleaks | GitHub Actions | badge verde |
