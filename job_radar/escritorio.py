@@ -84,6 +84,24 @@ def login(url: str, key: str, email: str, senha: str, path=CONFIG, http=urllib_h
     return {"user_id": cfg["user_id"]}
 
 
+def renovar(path=CONFIG, http=urllib_http) -> tuple[dict, str]:
+    """Lê a credencial, troca o refresh token (o Supabase rotaciona) e salva o novo — tudo sob trava de arquivo,
+    para o timer do aplicador (2 em 2 min) e a coleta diária nunca usarem o mesmo token ao mesmo tempo
+    (reuso de refresh token pode derrubar a sessão inteira)."""
+    import fcntl
+    path = Path(path)
+    if not path.exists():
+        raise EscritorioError("sem credencial: rode `python -m job_radar login` uma vez no terminal")
+    with open(path.with_suffix(".lock"), "w") as trava:
+        fcntl.flock(trava, fcntl.LOCK_EX)
+        cfg = json.loads(path.read_text())
+        d = _token(cfg["url"], cfg["key"], "refresh_token", {"refresh_token": cfg["refresh_token"]}, http)
+        cfg["refresh_token"] = d["refresh_token"]
+        cfg["user_id"] = d.get("user", {}).get("id") or cfg.get("user_id")
+        _salvar(path, cfg)
+    return cfg, d["access_token"]
+
+
 ROBO = ("link", "desc", "note")  # únicos campos que o robô atualiza numa tarefa que já existe
 
 
@@ -149,14 +167,11 @@ def push(jobs: list[Job], minimo: int, today: str, path=CONFIG, http=urllib_http
     path = Path(path)
     if not path.exists():
         raise EscritorioError("sem credencial: rode `python -m job_radar login` uma vez no terminal")
-    cfg = json.loads(path.read_text())
-    rows = task_rows(jobs, minimo, today, cfg.get("user_id"))
+    rows = task_rows(jobs, minimo, today, json.loads(path.read_text()).get("user_id"))
     if not rows:
         return 0
-    d = _token(cfg["url"], cfg["key"], "refresh_token", {"refresh_token": cfg["refresh_token"]}, http)
-    cfg["refresh_token"] = d["refresh_token"]
-    cfg["user_id"] = d.get("user", {}).get("id") or cfg.get("user_id")
-    _salvar(path, cfg)  # o Supabase rotaciona: o token velho deixa de valer
+    cfg, access = renovar(path, http)
+    d = {"access_token": access}
     for r in rows:
         r["user_id"] = cfg["user_id"]
     rows = _mesclar_existentes(cfg, d["access_token"], rows, http)
@@ -172,14 +187,8 @@ def push(jobs: list[Job], minimo: int, today: str, path=CONFIG, http=urllib_http
 
 def push_aviso(titulo: str, today: str, path=CONFIG, http=urllib_http) -> None:
     """Tarefa de aviso (ex.: fonte sem vaga nova) na área Carreira; 1 por dia (id fixo do dia)."""
-    path = Path(path)
-    if not path.exists():
-        raise EscritorioError("sem credencial: rode `python -m job_radar login`")
-    cfg = json.loads(path.read_text())
-    d = _token(cfg["url"], cfg["key"], "refresh_token", {"refresh_token": cfg["refresh_token"]}, http)
-    cfg["refresh_token"] = d["refresh_token"]
-    cfg["user_id"] = d.get("user", {}).get("id") or cfg.get("user_id")
-    _salvar(path, cfg)
+    cfg, access = renovar(path, http)
+    d = {"access_token": access}
     tid = f"jr-aviso-{today}"
     data = {"id": tid, "title": titulo, "due": today, "area": "carreira", "done": False, "doneAt": None,
             "top3Date": None, "createdAt": today,

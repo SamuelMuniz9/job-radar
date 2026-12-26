@@ -3,6 +3,10 @@ import sys
 from pathlib import Path
 
 DESCRICAO = "job-radar: coleta 1x/dia e prepara a vaga do dia (nunca envia)"
+# No systemd --user, network-online.target não espera a rede de verdade: ao acordar da suspensão às 07:00 o DNS
+# ainda não resolve (erro "Name or service not known" em 25 e 26/12). Espera até 5 min pelo DNS antes de rodar.
+ESPERA_REDE = ("ExecStartPre=/bin/sh -c 'for i in $$(seq 30); do getent hosts api.github.com >/dev/null && exit 0; "
+               "sleep 10; done; echo sem rede apos 5 min >&2'")
 
 
 def render_units(repo: Path, python: Path, hora: str = "07:00:00") -> tuple[str, str]:
@@ -14,6 +18,7 @@ After=network-online.target
 [Service]
 Type=oneshot
 WorkingDirectory={repo}
+{ESPERA_REDE}
 # caminhos pessoais (CV, pasta de kits, termos) ficam fora do repo:
 EnvironmentFile=-%h/.config/job-radar/env
 # '-' = se a coleta falhar, segue para a vaga do dia com o que já houver
@@ -47,6 +52,7 @@ WorkingDirectory={repo}
 EnvironmentFile=-%h/.config/job-radar/env
 # o CLI do Claude fica em ~/.local/bin (login do próprio PC, sem chave de API)
 Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+{ESPERA_REDE}
 ExecStart={python} -m job_radar aplicador
 TimeoutStartSec=30min
 Nice=10

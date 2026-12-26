@@ -47,3 +47,13 @@ def test_timer_do_aplicador_acha_o_claude_e_nunca_envia():
     assert "ExecStart=/r/.venv/bin/python -m job_radar aplicador" in svc
     assert "%h/.local/bin" in svc and "nunca envia" in svc
     assert "OnUnitActiveSec=2min" in tmr
+
+
+def test_servicos_esperam_o_dns_antes_de_rodar():
+    from pathlib import Path
+
+    from job_radar.timer import render_aplicador, render_units
+    for svc in (render_units(Path("/r"), Path("/p"))[0], render_aplicador(Path("/r"), Path("/p"))[0]):
+        pre = next(ln for ln in svc.splitlines() if ln.startswith("ExecStartPre="))
+        assert "getent hosts" in pre and "seq 30" in pre
+        assert svc.index("ExecStartPre=") < svc.index("ExecStart=/p")

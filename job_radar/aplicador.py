@@ -318,15 +318,7 @@ def pendentes(pedidos: list[dict], resultados: list[dict]) -> list[dict]:
 
 
 def _sessao(path, http):
-    path = Path(path)
-    if not path.exists():
-        raise escritorio.EscritorioError("sem credencial: rode `python -m job_radar login` uma vez no terminal")
-    cfg = json.loads(path.read_text())
-    d = escritorio._token(cfg["url"], cfg["key"], "refresh_token", {"refresh_token": cfg["refresh_token"]}, http)
-    cfg["refresh_token"] = d["refresh_token"]
-    cfg["user_id"] = d.get("user", {}).get("id") or cfg.get("user_id")
-    escritorio._salvar(path, cfg)
-    return cfg, d["access_token"]
+    return escritorio.renovar(path, http)
 
 
 def _get(cfg, tok, kind, http):

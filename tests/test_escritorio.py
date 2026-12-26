@@ -178,3 +178,20 @@ def test_mx_apagada_mas_jr_viva_atualiza_a_jr(tmp_path):
     assert esc.push([vaga()], 70, "2026-12-09", path=_cfg(tmp_path), http=http) == 1
     r = http.chamadas[2]["data"][0]
     assert r["id"] == rid and r["data"]["title"] == "t" and r["data"]["link"]
+
+
+def test_renovar_usa_trava_de_arquivo_e_salva_o_token_novo(tmp_path):
+    import json
+
+    from job_radar import escritorio
+    cred = tmp_path / "c.json"
+    cred.write_text(json.dumps({"url": "https://abcdefgh12.supabase.co", "key": "sb_publishable_x",
+                                "refresh_token": "R1", "user_id": "u1"}))
+
+    def http(method, url, headers, data=None):
+        assert (tmp_path / "c.lock").exists()  # a trava existe durante a troca
+        assert json.loads(data)["refresh_token"] == "R1"
+        return 200, {}, json.dumps({"access_token": "A", "refresh_token": "R2", "user": {"id": "u1"}}).encode()
+
+    cfg, access = escritorio.renovar(cred, http)
+    assert access == "A" and json.loads(cred.read_text())["refresh_token"] == "R2"
