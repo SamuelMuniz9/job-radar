@@ -179,3 +179,11 @@ def test_alerta_quando_estudo_vira_experiencia_no_cv_adaptado():
     adaptado = "- AWS, Terraform in production\n"
     al = ap.alertas_invencao(adaptado, [mestre], {"obrigatorios": ["Terraform"]})
     assert any("só estudo" in x for x in al)
+
+
+def test_cli_sem_credencial_valida_da_1_linha_clara(tmp_path, capsys):
+    from job_radar.cli import main
+    cv = tmp_path / "CV_MESTRE_EN_x.md"
+    cv.write_text(CV_EN)
+    assert main(["aplicador", "--cv-en", str(cv)]) == 1
+    assert "python -m job_radar login" in capsys.readouterr().err

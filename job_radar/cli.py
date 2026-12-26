@@ -221,7 +221,11 @@ def cmd_aplicador(a) -> int:
                   f"{ad['depois']['pct']}% · alertas {len(r['alertas'])} · {m['segundos']} s · US$ {m['custo_usd']}"
                   f" · {pasta}")
         return 0
-    feitos = ap.rodar_fila(cv_en, cv_pt, saida, limite=a.limite)
+    try:
+        feitos = ap.rodar_fila(cv_en, cv_pt, saida, limite=a.limite)
+    except escritorio.EscritorioError as e:
+        print(f"aplicador: {e} — rode no terminal: python -m job_radar login", file=sys.stderr)
+        return 1
     print(f"aplicador: {len(feitos)} pedido(s) processado(s)" + "".join(
         f"\n  - {r['id']}: {r['status']}" for r in feitos))
     return 0
