@@ -35,17 +35,48 @@ WantedBy=timers.target
     return service, timer
 
 
-def instalar(imprimir: bool = False) -> int:
+def render_aplicador(repo: Path, python: Path, minutos: int = 2) -> tuple[str, str]:
+    service = f"""[Unit]
+Description=job-radar: aplicador assistido (fila do Escritório → Claude no PC; nunca envia candidatura)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory={repo}
+EnvironmentFile=-%h/.config/job-radar/env
+# o CLI do Claude fica em ~/.local/bin (login do próprio PC, sem chave de API)
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart={python} -m job_radar aplicador
+TimeoutStartSec=30min
+Nice=10
+"""
+    timer = f"""[Unit]
+Description=Aplicador assistido: olha a fila a cada {minutos} min
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec={minutos}min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+"""
+    return service, timer
+
+
+def instalar(imprimir: bool = False, aplicador: bool = False) -> int:
     repo = Path(__file__).resolve().parent.parent
     python = Path(sys.executable)
-    service, timer = render_units(repo, python)
+    nome = "job-radar-aplicador" if aplicador else "job-radar"
+    service, timer = (render_aplicador if aplicador else render_units)(repo, python)
     if imprimir:
-        print("# job-radar.service\n" + service + "\n# job-radar.timer\n" + timer)
+        print(f"# {nome}.service\n" + service + f"\n# {nome}.timer\n" + timer)
         return 0
     pasta = Path.home() / ".config" / "systemd" / "user"
     pasta.mkdir(parents=True, exist_ok=True)
-    (pasta / "job-radar.service").write_text(service)
-    (pasta / "job-radar.timer").write_text(timer)
+    (pasta / f"{nome}.service").write_text(service)
+    (pasta / f"{nome}.timer").write_text(timer)
     print(f"Unidades gravadas em {pasta}. Agora: systemctl --user daemon-reload && "
-          "systemctl --user enable --now job-radar.timer")
+          f"systemctl --user enable --now {nome}.timer")
     return 0

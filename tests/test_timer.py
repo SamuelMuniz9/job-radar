@@ -37,3 +37,13 @@ def test_timer_roda_vaga_do_dia_depois_da_coleta_mesmo_se_coleta_falhar():
     assert linhas[0].startswith("ExecStart=-/x/job-radar/.venv/bin/python -m job_radar coletar --fonte todas")
     assert linhas[1] == "ExecStart=/x/job-radar/.venv/bin/python -m job_radar vaga-do-dia"
     assert "EnvironmentFile=-%h/.config/job-radar/env" in service  # caminhos pessoais fora do repo
+
+
+def test_timer_do_aplicador_acha_o_claude_e_nunca_envia():
+    from pathlib import Path
+
+    from job_radar.timer import render_aplicador
+    svc, tmr = render_aplicador(Path("/r"), Path("/r/.venv/bin/python"))
+    assert "ExecStart=/r/.venv/bin/python -m job_radar aplicador" in svc
+    assert "%h/.local/bin" in svc and "nunca envia" in svc
+    assert "OnUnitActiveSec=2min" in tmr

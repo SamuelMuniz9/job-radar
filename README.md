@@ -110,3 +110,16 @@ Construído com apoio de IA (Claude Code), revisado e testado por mim
 
 ---
 Built with AI assistance (Claude Code); designed, reviewed and tested by me.
+
+## Aplicador assistido (o celular pede, o PC prepara, **você** envia)
+- O app Escritório grava um pedido (`items`, kind `vaga_pedido`) com link, texto colado ou print.
+- `python -m job_radar aplicador` (timer `instalar-timer --aplicador`, a cada 2 min) processa o pedido:
+  - lê a vaga (nunca abre LinkedIn/Indeed/Glassdoor; pede o texto);
+  - roda o `claude -p` **já logado no PC** (sem chave de API no código ou no celular);
+  - adapta o CV mestre, gera a carta, as respostas e as perguntas de entrevista;
+  - calcula a **aderência no código**: obrigatório pesa 2 e desejável pesa 1; o que é só estudo conta metade;
+  - marca alerta de **possível invenção**: skill da vaga que não existe no CV mestre, número novo, estudo virando experiência;
+  - gera o PDF de 1 página com o Chrome headless;
+  - devolve o resultado (kind `vaga_resultado`).
+- **Nada é enviado a site nenhum.** O clique final é sempre seu.
+- Bancada local: `python -m job_radar aplicador --teste vaga.txt https://empresa.com/vaga --saida /tmp/kits`

@@ -198,6 +198,35 @@ def cmd_post_brief(a, cfg) -> int:
     return 0
 
 
+def cmd_aplicador(a) -> int:
+    from . import aplicador as ap
+    if not a.cv_en:
+        print("aplicador: defina JOB_RADAR_CV (CV mestre EN) em ~/.config/job-radar/env", file=sys.stderr)
+        return 2
+    en = Path(a.cv_en).expanduser()
+    pt = Path(a.cv_pt).expanduser() if a.cv_pt else en.with_name(en.name.replace("_EN_", "_PT_"))
+    cv_en, cv_pt = en.read_text(), (pt.read_text() if pt.exists() else en.read_text())
+    saida = Path(a.saida).expanduser() if a.saida else None
+    if a.teste:
+        for i, x in enumerate(a.teste, 1):
+            ped = {"id": f"teste-{i}", "link": x} if x.startswith("http") else {"id": f"teste-{i}",
+                                                                              "texto": Path(x).read_text()}
+            r = ap.processar(ped, cv_en, cv_pt)
+            if r["status"] != "pronto":
+                print(f"✗ {x}: {r['status']} — {r.get('erro')}")
+                continue
+            pasta = ap.salvar_pasta(r, saida, r["atualizadoEm"][:10]) if saida else "(sem --saida)"
+            ad, m = r["aderencia"], r["meta"]
+            print(f"✓ {r['vaga'].get('titulo')} · {r['vaga'].get('empresa')} · aderência {ad['antes']['pct']}%→"
+                  f"{ad['depois']['pct']}% · alertas {len(r['alertas'])} · {m['segundos']} s · US$ {m['custo_usd']}"
+                  f" · {pasta}")
+        return 0
+    feitos = ap.rodar_fila(cv_en, cv_pt, saida, limite=a.limite)
+    print(f"aplicador: {len(feitos)} pedido(s) processado(s)" + "".join(
+        f"\n  - {r['id']}: {r['status']}" for r in feitos))
+    return 0
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="job_radar", description=__doc__)
     p.add_argument("--config", default=str(Path(__file__).resolve().parent.parent / "config.toml"))
@@ -212,6 +241,7 @@ def main(argv=None) -> int:
     s.add_argument("--forcar", action="store_true", help="ignora o limite de 1 leitura por dia")
     s = sub.add_parser("instalar-timer", help="grava o timer diário em ~/.config/systemd/user (sem sudo)")
     s.add_argument("--imprimir", action="store_true", help="só mostra as unidades, não grava")
+    s.add_argument("--aplicador", action="store_true", help="timer do aplicador assistido (a cada 2 min)")
     sub.add_parser("login", help="login no Escritório pelo terminal (guarda só o refresh token, chmod 600)")
     s = sub.add_parser("importar-json", help="sobe direto ao Escritório um JSON de vagas (ex.: o do Gmail)")
     s.add_argument("arquivo")
@@ -230,6 +260,13 @@ def main(argv=None) -> int:
     s.add_argument("--saida", default=os.environ.get("JOB_RADAR_KITS"), help="pasta do kit (ou JOB_RADAR_KITS)")
     s.add_argument("--termos")
     s.add_argument("--hoje")
+    s = sub.add_parser("aplicador", help="aplicador assistido: fila do Escritório → Claude no PC (nunca envia)")
+    s.add_argument("--teste", nargs="+", metavar="ARQ_OU_LINK",
+                   help="bancada local: .txt com a vaga ou link público; não toca no Escritório")
+    s.add_argument("--cv-en", default=os.environ.get("JOB_RADAR_CV"))
+    s.add_argument("--cv-pt", default=os.environ.get("JOB_RADAR_CV_PT"))
+    s.add_argument("--saida", default=os.environ.get("JOB_RADAR_KITS"))
+    s.add_argument("--limite", type=int, default=5)
     s = sub.add_parser("checar", help="trava de privacidade/limites de um rascunho")
     s.add_argument("arquivo")
     s.add_argument("--termos")
@@ -254,8 +291,10 @@ def main(argv=None) -> int:
         return main_vaga_do_dia(a.entradas, a.cv, a.saida, a.hoje or date.today().isoformat(),
                                 load_config(a.config)["nota"]["minimo"],
                                 a.termos or os.environ.get("JOB_RADAR_TERMOS"))
+    if a.cmd == "aplicador":
+        return cmd_aplicador(a)
     if a.cmd == "instalar-timer":
-        return timer.instalar(a.imprimir)
+        return timer.instalar(a.imprimir, a.aplicador)
     return {"reddit": cmd_reddit, "coletar": cmd_coletar, "login": cmd_login,
             "importar-json": cmd_importar_json, "gmail": cmd_gmail, "juntar": cmd_juntar,
             "checar": cmd_checar, "post-brief": cmd_post_brief}[a.cmd](a, cfg)

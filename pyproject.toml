@@ -25,3 +25,7 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 packages = ["job_radar"]
+
+[tool.ruff.lint.per-file-ignores]
+# os prompts da IA são texto corrido: quebrar linha mudaria o texto enviado
+"job_radar/aplicador.py" = ["E501"]
