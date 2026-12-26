@@ -62,6 +62,16 @@ RAIZ_REPO = Path(__file__).resolve().parent.parent
 SAIDA_PADRAO = "~/.local/share/job-radar"
 
 
+def _tem_rede(host: str = "remotive.com") -> bool:
+    """Sem DNS (PC acordando da suspensão) nenhuma fonte foi consultada: não gasta a leitura do dia."""
+    import socket
+    try:
+        socket.getaddrinfo(host, 443)
+        return True
+    except OSError:
+        return False
+
+
 def cmd_coletar(a, cfg) -> int:
     saida = Path(a.saida).expanduser().resolve()
     if saida == RAIZ_REPO or RAIZ_REPO in saida.parents:
@@ -72,6 +82,9 @@ def cmd_coletar(a, cfg) -> int:
     if not a.forcar and not reddit_rss.pode_ler_hoje(estado, hoje):
         print(f"Reddit já foi lido hoje ({hoje}); próxima leitura amanhã.")
         return 0
+    if not _tem_rede():
+        print("sem rede (DNS não resolve): não li nada e a leitura de hoje continua livre", file=sys.stderr)
+        return 4
     reddit_rss.marcar_leitura(estado, hoje)  # a tentativa conta: com 429 não insiste no mesmo dia
     if a.fonte == "todas":
         jobs, erros = fontes.coletar(cfg, http=fontes.urllib_http, sleep=fontes.time.sleep)

@@ -69,3 +69,10 @@ def test_coletar_todas_usa_fontes_publicas_e_avisa_sem_novidade(monkeypatch, tmp
     monkeypatch.setattr(cli.escritorio, "push_aviso", lambda titulo, hoje, **k: avisos.append(titulo))
     assert cli.main(args + ["--hoje", "2026-12-21"]) == 0  # mesma vaga, nada novo há 4 dias
     assert avisos and "4 dias" in avisos[0]
+
+
+def test_sem_dns_nao_gasta_a_leitura_do_dia(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(cli, "_tem_rede", lambda host="": False)
+    assert cli.main(["coletar", "--saida", str(tmp_path), "--hoje", "2026-12-26", *CFG]) == 4
+    assert not (tmp_path / "ultima_leitura_fontes.txt").exists()
+    assert "sem rede" in capsys.readouterr().err

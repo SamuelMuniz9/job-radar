@@ -21,7 +21,8 @@ def _sem_supabase_real(tmp_path, monkeypatch):
     """Nenhum teste lê a credencial real (~/.config/job-radar) nem abre conexão de rede."""
     import socket
 
-    from job_radar import escritorio
+    from job_radar import cli, escritorio
+    monkeypatch.setattr(cli, "_tem_rede", lambda host="": True)  # o teste de DNS real é bloqueado abaixo
 
     falso = tmp_path / "sem_credencial.json"
     monkeypatch.setenv("JOB_RADAR_CONFIG", str(falso))
